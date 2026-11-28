@@ -21,6 +21,15 @@ jobs:
           name: Lyrenne-iPad
           path: xtool/Lyrenne.ipa
 
+  # The rules of Mix and of counting plays on YouTube, offline. The app target is empty off iOS,
+  # so this builds the core and its tests only.
+  tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test
+
   simulator:
     runs-on: macos-15
     steps:
@@ -71,6 +80,26 @@ jobs:
             sleep 8
             xcrun simctl io "$ipad" screenshot "shots/2-$tab.png"
           done
+          # Mix: a dozen songs "heard here" a month ago, twice each, then the sheet builds one.
+          # Signed out, so the known half is those songs and the new half their radios.
+          python3 - "$data/Library/Application Support/heard.json" <<'EOF'
+          import json, sys, time
+          songs = [("5NV6Rdv1a3I", "Get Lucky", "Daft Punk", "4:09"), ("mMfxI3r_LyA", "Lady", "Modjo", "3:42"),
+                   ("nPvuNsRccVw", "Treasure", "Bruno Mars", "3:12"), ("qFLhGq0060w", "I Feel It Coming", "The Weeknd", "4:58"),
+                   ("yyDUC1LUXSU", "Blurred Lines", "Robin Thicke", "4:32"), ("9kXiLeBXzG4", "Alright", "Jamiroquai", "3:47"),
+                   ("_2DkJjBiCWY", "Vowels", "Capital Cities", "3:09"), ("ozv4q2ov3Mk", "Feels", "Calvin Harris", "3:43"),
+                   ("RVmG_d3HKBA", "Relax, Take It Easy", "MIKA", "3:56"), ("FQlAEiCb8m0", "Music Sounds Better With You", "Stardust", "4:23"),
+                   ("VWSRtPTmRr4", "Gust of Wind", "Pharrell Williams", "4:59"), ("M-ON8nRIbFY", "Who's Hurting Who", "Nile Rodgers", "3:13")]
+          # Dates are stored as seconds since 2001, Swift's reference date
+          last = time.time() - 978307200 - 30 * 86400
+          entries = [{"song": {"id": i, "title": t, "artist": a, "duration": d}, "last": last, "count": 2} for i, t, a, d in songs]
+          json.dump({"entries": entries}, open(sys.argv[1], "w"))
+          EOF
+          xcrun simctl terminate "$ipad" com.lyrenne.ipad || true
+          SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_MIX=Balanced xcrun simctl launch "$ipad" com.lyrenne.ipad
+          sleep 20
+          xcrun simctl io "$ipad" screenshot shots/5-mix.png
+          xcrun simctl spawn "$ipad" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
       - name: Crash logs, if any
         if: always()
         run: ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i lyrenne && cat ~/Library/Logs/DiagnosticReports/*Lyrenne* | head -80 || true

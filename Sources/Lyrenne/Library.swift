@@ -1,3 +1,6 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
 import Security
 import SwiftUI
 import WebKit
@@ -166,6 +169,13 @@ final class LibraryStore {
         }
     }
 
+    /// A playlist made elsewhere in the app (a saved mix): listed under Liked songs, where
+    /// YouTube lists a new playlist too
+    func added(_ id: String, title: String) {
+        guard !playlists.contains(where: { $0.id == id }) else { return }
+        playlists.insert(Playlist(id: id, title: title, subtitle: "Playlist", thumbnail: nil), at: min(1, playlists.count))
+    }
+
     func delete(_ playlist: Playlist) async -> Bool {
         guard await edit("delete \(playlist.title)", { try await InnerTube.deletePlaylist(playlist.id) }) else { return false }
         playlists.removeAll { $0.id == playlist.id }
@@ -206,6 +216,7 @@ struct LibraryView: View {
         }
     }
     @State private var showLogin = false
+    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
     @State private var naming = false
     @State private var newName = ""
 
@@ -240,6 +251,11 @@ struct LibraryView: View {
                 if session.signedIn {
                     Button("New playlist", systemImage: "plus") { naming = true }
                     Menu("Account", systemImage: "person.crop.circle") {
+                        // Off until switched on: it writes to the account's YouTube history
+                        Toggle(isOn: $reportPlays) {
+                            Text("Count plays on YouTube")
+                            Text("Songs you finish here join your YouTube Music history")
+                        }
                         Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { session.signOut() }
                     }
                 }
@@ -374,3 +390,4 @@ struct PlaylistView: View {
         .padding(.vertical, 8)
     }
 }
+#endif

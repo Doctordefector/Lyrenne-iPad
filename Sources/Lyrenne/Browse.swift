@@ -1,3 +1,6 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
 
@@ -42,15 +45,40 @@ final class HomeFeed {
 
 struct HomeView: View {
     @Environment(HomeFeed.self) private var feed
+    @Environment(MixStore.self) private var mix
+    @Environment(LibraryStore.self) private var library
+    @State private var showMix = false
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
+                // Above the feed, so it is there before the shelves load and when they don't
+                Button { showMix = true } label: {
+                    HStack(spacing: 12) {
+                        Label("Mix", systemImage: "sparkles").font(.headline)
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .foregroundStyle(Color.onGold)
+                            .background(Color.gold, in: .capsule)
+                        Text("Songs you know and songs you don't, 40 at a time")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal)
                 ForEach(Array(feed.shelves.enumerated()), id: \.offset) { ShelfView(shelf: $0.element) }
             }
             .padding(.vertical)
         }
         .refreshable { await feed.load() }
+        .sheet(isPresented: $showMix) { MixSheet() }
+        .task {
+            // LYRENNE_MIX=Balanced (a blend's name): open Mix and build one (CI screenshots)
+            guard let demo = ProcessInfo.processInfo.environment["LYRENNE_MIX"], mix.mix == nil, !mix.building else { return }
+            mix.blend = MixBlend(rawValue: demo) ?? .balanced
+            mix.make(liked: library.songs[Playlist.likedSongs.id])
+            showMix = true
+        }
         .overlay {
             if feed.shelves.isEmpty && feed.failed {
                 ContentUnavailableView {
@@ -236,3 +264,4 @@ struct ArtistView: View {
         .frame(maxWidth: .infinity)
     }
 }
+#endif

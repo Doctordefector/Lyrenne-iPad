@@ -83,12 +83,8 @@ public enum InnerTube {
         var req = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/\(endpoint)?prettyPrint=false")!)
         req.httpMethod = "POST"
         req.httpBody = try JSONSerialization.data(withJSONObject: payload)
-        for (k, v) in [
-            "Content-Type": "application/json", "User-Agent": client.userAgent,
-            "X-Goog-Api-Format-Version": "1", "X-YouTube-Client-Name": client.id,
-            "X-YouTube-Client-Version": client.version, "Origin": "https://music.youtube.com",
-            "Referer": "https://music.youtube.com/",
-        ] { req.setValue(v, forHTTPHeaderField: k) }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        for (k, v) in clientHeaders(client) { req.setValue(v, forHTTPHeaderField: k) }
         if auth {
             // Our cookie string, not whatever URLSession's jar picked up
             req.httpShouldHandleCookies = false
@@ -99,6 +95,16 @@ public enum InnerTube {
         let json = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         if visitorData == nil { visitorData = (json["responseContext"] as? [String: Any])?["visitorData"] as? String }
         return json
+    }
+
+    /// The headers that say which client is asking, on every request to YouTube Music
+    static func clientHeaders(_ client: Client) -> [String: String] {
+        [
+            "User-Agent": client.userAgent,
+            "X-Goog-Api-Format-Version": "1", "X-YouTube-Client-Name": client.id,
+            "X-YouTube-Client-Version": client.version, "Origin": "https://music.youtube.com",
+            "Referer": "https://music.youtube.com/",
+        ]
     }
 
     /// YouTube's id for this anonymous visitor, from the first response that carries one.

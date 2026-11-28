@@ -1,0 +1,204 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
+import SwiftUI
+import LyrenneCore
+
+/// The last mix and blend, so reopening the sheet shows what is playing and it can still be
+/// saved. It also owns the work: started from the sheet's own task, closing the sheet would
+/// cancel a mix half built, or a save half way up to YouTube.
+@MainActor @Observable
+final class MixStore {
+    var blend = MixBlend.balanced
+    var mix: Mix?
+    /// Why the last attempt gave no mix
+    var failure: String?
+    var building = false
+    var saved: MixMaker.Saved?
+    var saveFailure: String?
+    /// Songs sent so far while a save is running, nil otherwise
+    var saving: Int?
+
+    /// [liked] is the library's liked songs when it has them loaded
+    func make(liked: [Song]?) {
+        guard !building, saving == nil else { return }
+        building = true
+        saved = nil
+        saveFailure = nil
+        let blend = blend
+        Task {
+            switch await MixMaker.shared.make(blend, liked: liked, heard: HeardLog.load()) {
+            case .ready(let made): mix = made; failure = nil
+            case .failed(let why): mix = nil; failure = why
+            }
+            building = false
+        }
+    }
+
+    func save(into library: LibraryStore) {
+        guard let mix, saving == nil, saved == nil else { return }
+        saving = 0
+        saveFailure = nil
+        Task {
+            do {
+                let done = try await MixMaker.save(mix, name: MixMaker.defaultName()) { count in await self.sent(count) }
+                saved = done
+                library.added(done.playlistId, title: done.name)
+            } catch {
+                saveFailure = "Couldn't save it: \(error.localizedDescription)"
+            }
+            saving = nil
+        }
+    }
+
+    private func sent(_ count: Int) { saving = count }
+}
+
+/// Mix: a fresh queue on demand, part songs the listener knows and has not heard lately, part
+/// songs they have never played. One choice (how much is new), then Play, Another or Save.
+/// Desktop's `ui/mix/MixDialog.kt`.
+struct MixSheet: View {
+    @Environment(MixStore.self) private var store
+    @Environment(Player.self) private var player
+    @Environment(Session.self) private var session
+    @Environment(LibraryStore.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
+    /// Decided once, when the sheet opens: the row must not vanish under the finger that flips it
+    @State private var offerReporting: Bool?
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                blends
+                Text(store.blend.hint).font(.subheadline).foregroundStyle(.secondary)
+                content
+                if offerReporting == true { reporting }
+                actions
+            }
+            .padding()
+            .navigationTitle("Mix")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+        .tint(.gold)
+        .onAppear { if offerReporting == nil { offerReporting = session.signedIn && !reportPlays } }
+    }
+
+    /// The one choice. Chips sharing the width, like the search filters.
+    private var blends: some View {
+        HStack(spacing: 6) {
+            ForEach(MixBlend.allCases, id: \.self) { blend in
+                let on = store.blend == blend
+                Button { store.blend = blend } label: {
+                    Text(blend.rawValue).font(.footnote.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .foregroundStyle(on ? Color.onGold : .primary)
+                        .background(on ? Color.gold : Color.secondary.opacity(0.18), in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .animation(.snappy, value: store.blend)
+    }
+
+    @ViewBuilder private var content: some View {
+        if store.building {
+            VStack(spacing: 10) {
+                ProgressView()
+                Text("Picking songs").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let mix = store.mix {
+            Text("\(mix.songs.count) songs, \(mix.newCount) of them new to you").font(.headline)
+            List {
+                ForEach(Array(mix.songs.enumerated()), id: \.offset) { i, song in
+                    Button { play(mix, at: i) } label: { SongRow(song: labelled(song, in: mix)) }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .listStyle(.plain)
+            status(mix)
+        } else {
+            ContentUnavailableView {
+                Label(store.failure == nil ? "A fresh queue" : "No mix", systemImage: "sparkles")
+            } description: {
+                Text(store.failure ?? "Forty songs: ones you know and have not heard lately, and ones you have never played.")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// The song as the list shows it: a new one says so before its artist
+    private func labelled(_ song: Song, in mix: Mix) -> Song {
+        guard mix.newIds.contains(song.id) else { return song }
+        var shown = song
+        shown.artist = "New · \(song.artist)"
+        return shown
+    }
+
+    /// Where a save stands, under the list
+    @ViewBuilder private func status(_ mix: Mix) -> some View {
+        Group {
+            if let count = store.saving {
+                Text("Saving, \(count) of \(mix.songs.count)")
+            } else if let saved = store.saved {
+                Text("Saved as \"\(saved.name)\" on YouTube, so it is on your other devices too"
+                     + (saved.failures > 0 ? ". \(saved.failures) songs did not get there" : ""))
+            } else if let failure = store.saveFailure {
+                Text(failure).foregroundStyle(.red)
+            } else if !session.signedIn {
+                Text("Sign in under Library to save a mix as a playlist")
+            }
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+
+    /// Offered here once, to someone signed in who has it off; the switch itself lives in
+    /// Library, under Account
+    private var reporting: some View {
+        Toggle(isOn: $reportPlays) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Count plays on YouTube").font(.subheadline.weight(.semibold))
+                Text("Songs you finish here join your YouTube Music history, so mixes and recommendations learn from this iPad as well as your phone")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: 12))
+    }
+
+    private var actions: some View {
+        HStack {
+            if let mix = store.mix, !store.building {
+                Button("Another") { make() }.disabled(store.saving != nil)
+                Button(store.saved != nil ? "Saved" : "Save as playlist") { store.save(into: library) }
+                    .disabled(!session.signedIn || store.saved != nil || store.saving != nil)
+                Spacer()
+                Button { play(mix, at: 0) } label: { Label("Play", systemImage: "play.fill").padding(.horizontal, 8) }
+                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
+            } else {
+                Spacer()
+                Button { make() } label: { Label("Make a mix", systemImage: "sparkles").padding(.horizontal, 8) }
+                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
+                    .disabled(store.building)
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    private func make() { store.make(liked: library.songs[Playlist.likedSongs.id]) }
+
+    /// Playing belongs to the player, which outlives this sheet
+    private func play(_ mix: Mix, at index: Int) {
+        player.play(mix.songs, at: index)
+        dismiss()
+    }
+}
+#endif

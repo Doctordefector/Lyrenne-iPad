@@ -129,6 +129,58 @@ extension InnerTube {
         }
     }
 
+    // MARK: History
+
+    /// The account's YouTube Music history, newest first. It is the only thing that tells this
+    /// iPad what played on the phone or the computer: there is no Lyrenne server. YouTube lists
+    /// each song once, at its latest play, about 200 songs deep, with no counts and no dates.
+    /// Read only, one request, the page the web player's History tab loads.
+    public static func history() async throws -> [Song] {
+        guard cookie != nil else { return [] }
+        let json = try await post("browse", client: webRemix, body: ["browseId": "FEmusic_history"], auth: true)
+        return historySongs(in: json)
+    }
+
+    /// The song rows of a history page, section by section ("Today", "Yesterday", ...) in
+    /// YouTube's order. Podcast episodes are left out. Desktop's `HistoryPage.kt`.
+    static func historySongs(in json: [String: Any]) -> [Song] {
+        let sections = find("sectionListRenderer", in: json).first?["contents"] as? [[String: Any]] ?? []
+        return sections.flatMap { section -> [Song] in
+            let rows = (section["musicShelfRenderer"] as? [String: Any])?["contents"] as? [[String: Any]] ?? []
+            return rows.compactMap { ($0["musicResponsiveListItemRenderer"] as? [String: Any]).flatMap(historySong) }
+        }
+    }
+
+    static func historySong(_ r: [String: Any]) -> Song? {
+        guard !isEpisode(r) else { return nil }
+        if let song = song(fromListItem: r) { return song }
+        // A row without playlistItemData still names its video on the title or the play button
+        let cols = columns(r)
+        let watch = (cols.first?["runs"] as? [[String: Any]])?.first.flatMap { find("watchEndpoint", in: $0).first }
+            ?? find("watchEndpoint", in: r["overlay"] ?? [String: Any]()).first
+        guard let id = watch?["videoId"] as? String, let title = cols.first.flatMap({ text($0) }) else { return nil }
+        let parts = cols.count > 1 ? byline(text(cols[1]) ?? "") : []
+        let fixed = (r["fixedColumns"] as? [[String: Any]])?.first?["musicResponsiveListItemFixedColumnRenderer"] as? [String: Any]
+        var song = Song(id: id, title: title, artist: parts.first ?? "", thumbnail: thumbnail(r["thumbnail"]), duration: text(fixed?["text"]))
+        song.link(cols.flatMap(browseIds))
+        return song
+    }
+
+    /// Desktop's `isEpisode`: the row opens an episode page, is labelled "Episode", or credits a
+    /// podcast show where a song credits an artist
+    static func isEpisode(_ r: [String: Any]) -> Bool {
+        func pageType(_ endpoint: Any?) -> String? {
+            let browse = (endpoint as? [String: Any])?["browseEndpoint"] as? [String: Any]
+            let config = (browse?["browseEndpointContextSupportedConfigs"] as? [String: Any])?["browseEndpointContextMusicConfig"] as? [String: Any]
+            return config?["pageType"] as? String
+        }
+        if pageType(r["navigationEndpoint"]) == "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE" { return true }
+        let cols = columns(r)
+        guard cols.count > 1, let runs = cols[1]["runs"] as? [[String: Any]] else { return false }
+        if runs.first?["text"] as? String == "Episode" { return true }
+        return runs.contains { pageType($0["navigationEndpoint"]) == "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" }
+    }
+
     // MARK: Library edits, the requests desktop's YouTubeWrites sends
 
     public static func setLiked(_ videoId: String, _ liked: Bool) async throws {

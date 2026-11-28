@@ -18,5 +18,7 @@ let package = Package(
         .target(name: "Lyrenne", dependencies: ["LyrenneCore"]),
         // `swift run lyrenne-check`: live search -> stream -> lyrics check
         .executableTarget(name: "lyrenne-check", dependencies: ["LyrenneCore"]),
+        // `swift test`: the rules of Mix and of counting plays, offline
+        .testTarget(name: "LyrenneCoreTests", dependencies: ["LyrenneCore"]),
     ]
 )

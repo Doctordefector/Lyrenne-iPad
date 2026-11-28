@@ -180,6 +180,24 @@ precondition(top.allSatisfy { $0.setVideoId != nil }, "playlist rows missing set
 precondition((try? JSONDecoder().decode(Song.self, from: Data(#"{"id":"a","title":"t","artist":"x","duration":"1:00"}"#.utf8))) != nil, "old Song JSON")
 do { try await InnerTube.setLiked(first.id, true); preconditionFailure("signed-out edit went through") } catch {}
 
+// Counting plays needs the player script's stamp: without it YouTube's answer has no tracking
+// address. Read signed out, nothing is reported here.
+let stamp = await InnerTube.signatureTimestamp()
+print("signature timestamp: \(stamp.map { "\($0)" } ?? "none")")
+precondition((stamp ?? 0) > 19_000, "no signature timestamp: play reports would find no tracking address")
+
+// A mix, signed out: the radio's songs stand in for what was heard here a month ago, twice each
+var heardHere = HeardLog()
+for song in radio.prefix(12) {
+    heardHere.record(song, at: Date().addingTimeInterval(-31 * 86_400))
+    heardHere.record(song, at: Date().addingTimeInterval(-30 * 86_400))
+}
+guard case .ready(let made) = await MixMaker.shared.make(.balanced, liked: [], heard: heardHere) else { fatalError("no mix") }
+let heardIds = Set(heardHere.entries.map(\.song.id))
+precondition(made.songs.count == MixBuilder.size && made.newCount >= 20 && made.newIds.isDisjoint(with: heardIds)
+    && !made.newIds.contains(made.songs[0].id), "mix: \(made.songs.count) songs, \(made.newCount) new")
+print("mix: \(made.songs.count) songs, \(made.newCount) new, opens with \(made.songs[0].title), first new: \(made.songs.first { made.newIds.contains($0.id) }?.title ?? "-")")
+
 if let cookie = ProcessInfo.processInfo.environment["LYRENNE_COOKIE"] {
     InnerTube.cookie = cookie
     let alive = await InnerTube.refreshSession()
@@ -220,5 +238,28 @@ if let cookie = ProcessInfo.processInfo.environment["LYRENNE_COOKIE"] {
     }
     try await InnerTube.deletePlaylist(scratch)
     print("edits: create, add, remove, like, unlike, delete OK")
+
+    // What Mix and play reports read from the account. Reads only.
+    let past = try await InnerTube.history()
+    precondition(!past.isEmpty && past.allSatisfy { !$0.title.isEmpty }, "history: \(past.count) songs")
+    print("history: \(past.count) songs, newest: \(past[0].title) by \(past[0].artist)")
+    let tracking = await InnerTube.playbackTrackingURL(for: first.id)
+    precondition(tracking.flatMap { InnerTube.playbackReportURL($0, cpn: InnerTube.randomCPN()) } != nil, "no tracking address for a signed-in player request")
+    print("tracking address: \(URL(string: tracking!)?.host ?? "?")")
+    guard case .ready(let mine) = await MixMaker.shared.make(.balanced, liked: liked, heard: HeardLog()) else { fatalError("no mix from the library") }
+    let had = Set(liked.map(\.id) + past.map(\.id))
+    precondition(mine.songs.count == MixBuilder.size && mine.newIds.isDisjoint(with: had), "library mix: \(mine.songs.count) songs")
+    print("library mix: \(mine.songs.count) songs, \(mine.newCount) new")
+
+    // LYRENNE_REPORT=1 also writes: one play of the first song is reported, and has to top the
+    // history. Off unless asked for, like desktop's -PliveAccount=write.
+    if ProcessInfo.processInfo.environment["LYRENNE_REPORT"] == "1" {
+        let reported = await PlayReporter(allowed: { true }).report(first.id)
+        precondition(reported, "YouTube didn't take the play report")
+        try await Task.sleep(for: .seconds(5))
+        let after = try await InnerTube.history()
+        precondition(after.first?.id == first.id, "reported play is not the newest in the history: \(after.first?.title ?? "-")")
+        print("play report: taken, and newest in the history")
+    }
 }
 print("ALL OK")

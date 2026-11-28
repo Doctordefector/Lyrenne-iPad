@@ -1,3 +1,6 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
 import AVFoundation
 import MediaPlayer
 import Observation
@@ -32,6 +35,8 @@ final class Player {
     private var loadTask: Task<Void, Never>?
     private var prefetchTask: Task<Void, Never>?
     private var statusObservation: NSKeyValueObservation?
+    /// Counts what is actually heard of the playing song (half of it or four minutes is a listen)
+    @ObservationIgnored private var listens = ListenTracker()
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
@@ -44,6 +49,11 @@ final class Player {
                 if let d = self.current?.seconds ?? self.av.currentItem?.duration.seconds, d.isFinite, d != self.duration {
                     self.duration = d
                     self.updateNowPlaying() // the lock screen's bar needs the length
+                }
+                // Before the end check below moves on to the next song
+                if let song = self.current, self.listens.tick(id: song.id, playing: self.av.timeControlStatus == .playing,
+                                                              position: t.seconds, duration: self.duration) {
+                    self.listened(song)
                 }
                 // That doubled length also means AVPlayer never reaches its own end: it sits in
                 // silence past the real one, so didPlayToEnd never fires. End on the listed length.
@@ -125,6 +135,16 @@ final class Player {
     /// screen still skip a repeated song.
     private func ended() {
         if repeatMode == .one { seek(0); av.play() } else { next() }
+    }
+
+    /// [song] was really listened to. This iPad remembers it, which is what Mix reads, and when
+    /// "Count plays on YouTube" is on the account's history is told, once: see PlayReporter for
+    /// the rules, which are the reporter's to keep and not this call's.
+    private func listened(_ song: Song) {
+        var log = HeardLog.load()
+        log.record(song)
+        log.save()
+        Task.detached { await PlayReporter.shared.report(song.id) }
     }
 
     func previous() {
@@ -283,3 +303,4 @@ final class Player {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 }
+#endif

@@ -1,3 +1,6 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
 
@@ -151,3 +154,4 @@ struct TogetherView: View {
         .animation(.default, value: room.status)
     }
 }
+#endif
