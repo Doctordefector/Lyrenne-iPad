@@ -6,6 +6,15 @@ name: Build IPA
 on:
   push:
   workflow_dispatch:
+    inputs:
+      xtool:
+        description: xtool release to build with instead of Homebrew's latest stable (e.g. 2.0.0-beta.2)
+        required: false
+
+# Homebrew's cask is always the latest stable xtool, so a push never builds with an old one.
+# A beta is tried by hand: Actions > Build IPA > Run workflow, with its tag.
+env:
+  XTOOL_RELEASE: ${{ inputs.xtool }}
 
 jobs:
   ipa:
@@ -13,7 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install xtool
-        run: brew install xtool-org/tap/xtool
+        run: |
+          if [ -n "$XTOOL_RELEASE" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/xtool.zip" "https://github.com/xtool-org/xtool/releases/download/$XTOOL_RELEASE/xtool.app.zip"
+            unzip -q "$RUNNER_TEMP/xtool.zip" -d "$RUNNER_TEMP/xtool"
+            dirname "$(find "$RUNNER_TEMP/xtool" -type f -name xtool | head -1)" >> "$GITHUB_PATH"
+          else
+            brew install xtool-org/tap/xtool
+          fi
+      - name: xtool version
+        run: xtool --version
       - name: Build
         run: xtool dev build --configuration release --ipa
       - uses: actions/upload-artifact@v4
@@ -35,7 +53,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install xtool
-        run: brew install xtool-org/tap/xtool
+        run: |
+          if [ -n "$XTOOL_RELEASE" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/xtool.zip" "https://github.com/xtool-org/xtool/releases/download/$XTOOL_RELEASE/xtool.app.zip"
+            unzip -q "$RUNNER_TEMP/xtool.zip" -d "$RUNNER_TEMP/xtool"
+            dirname "$(find "$RUNNER_TEMP/xtool" -type f -name xtool | head -1)" >> "$GITHUB_PATH"
+          else
+            brew install xtool-org/tap/xtool
+          fi
+      - name: xtool version
+        run: xtool --version
       # Same core on the macOS host: tells "YouTube refuses this runner's IP" apart from an iOS bug
       - name: Core check from this runner
         continue-on-error: true
