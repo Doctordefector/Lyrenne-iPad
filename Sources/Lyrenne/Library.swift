@@ -221,32 +221,6 @@ private struct SignInSheet: ViewModifier {
     }
 }
 
-/// The account avatar (32, round): counting plays on YouTube, and signing out
-struct AccountMenu: View {
-    @Environment(Session.self) private var session
-    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
-
-    var body: some View {
-        Menu {
-            // Off until switched on: it writes to the account's YouTube history
-            Toggle(isOn: $reportPlays) {
-                Text("Count plays on YouTube")
-                Text("Songs you finish here join your YouTube Music history")
-            }
-            Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { session.signOut() }
-        } label: {
-            Image(systemName: "person.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.onGold)
-                .frame(width: 32, height: 32)
-                .background(Color.bronze, in: .circle)
-                .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                .contentShape(.rect)
-        }
-        .accessibilityLabel("Account")
-    }
-}
-
 struct LibraryView: View {
     enum Part: String { case liked = "Liked", playlists = "Playlists", downloads = "Downloads" }
 
@@ -299,7 +273,6 @@ struct LibraryView: View {
                         .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
                 }
                 .accessibilityLabel("New playlist")
-                AccountMenu()
             }
         }
         .padding(.horizontal, LyrenneTokens.gutter)

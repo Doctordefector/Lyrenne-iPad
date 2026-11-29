@@ -100,9 +100,8 @@ struct HomeView: View {
         HStack(alignment: .center) {
             Text(greeting).lyrenneType(.display).foregroundStyle(Color.lyOnSurface).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 12)
-            if session.signedIn {
-                AccountMenu()
-            } else {
+            // Signed in, the account lives in Settings (the lyre); signed out, a way in
+            if !session.signedIn {
                 Button("Sign in") { showLogin = true }
                     .lyrenneType(.titleM).foregroundStyle(Color.gold)
                     .frame(minHeight: LyrenneTokens.touch)
