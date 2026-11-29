@@ -11,6 +11,12 @@ background. Spotify (2026) put line-by-line lyrics under the cover. Both treat l
 dish. **Lyrenne leads with lyrics and lets the cover colour the whole room.** That, plus the bronze,
 is what should make a screenshot recognisable as Lyrenne from across a room.
 
+**Familiar first.** Lyrenne must feel instantly comfortable to anyone who has used a music app:
+the structure (bottom tabs, mini player, swipe-up player, shelves of covers, standard gestures
+and touch sizes) follows the conventions people already know. What makes it Lyrenne is the
+surface, not unusual navigation: colour, type, the lyrics-first player and the cover-tinted room.
+If a choice makes the app stand out but slower or stranger to use, the familiar choice wins.
+
 Five rules decide every argument:
 
 1. **Lyrics are the hero.** The player shows live lyrics without a tap. Full-screen lyrics are one
@@ -57,8 +63,9 @@ dark first; light is a later task and must re-check every contrast.
 Every player surface (mini player, Now Playing, lyrics card, collection headers, the Thor deck)
 is tinted from the current cover:
 
-1. Downscale the cover to 64x64. Build a 12-bin hue histogram, each pixel weighted by its
-   saturation times value (greys count for almost nothing).
+1. Downscale the cover to 64x64. Skip pixels with saturation under 0.25 or value under 0.2
+   (near-greys carry a faint hue that is not the cover's colour: a silver helmet reads blue).
+   Build a 12-bin hue histogram, each remaining pixel weighted by saturation squared times value.
 2. Take up to three hues: the top bin, then the next two bins at least 2 bins away from any chosen.
    No usable hue (a greyscale cover): use bronze's hue, 36 degrees.
 3. **Keep the hue, replace saturation and brightness** (HSV):

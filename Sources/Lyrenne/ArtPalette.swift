@@ -23,7 +23,7 @@ struct ArtPalette: Hashable, Sendable {
     var header: Color { color(hue(0), 0.50, 0.34) }
     /// The backdrop's three blobs: saturation 0.75 to 0.45, value never above 0.36
     func blob(_ i: Int) -> Color {
-        let s = [0.75, 0.60, 0.45], v = [0.36, 0.31, 0.27]
+        let s = [0.75, 0.60, 0.45], v = [0.36, 0.30, 0.26]
         return color(hue(i), s[i % 3], v[i % 3])
     }
 }
@@ -104,9 +104,14 @@ struct Backdrop: View {
                                 let radius: CGFloat = reach * CGFloat(home.r)
                                 let color = palette.blob(i)
                                 gc.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                                        with: .radialGradient(Gradient(colors: [color, color.opacity(0.55), color.opacity(0)]),
+                                        with: .radialGradient(Gradient(colors: [color, color.opacity(0)]),
                                                               center: center, startRadius: 0, endRadius: radius))
                             }
+                            // Kept subtle: the bottom stays calm under the controls and cards
+                            gc.fill(Path(CGRect(origin: .zero, size: size)),
+                                    with: .linearGradient(Gradient(stops: [.init(color: .clear, location: 0.55),
+                                                                           .init(color: Color.lyBackground.opacity(0.65), location: 1)]),
+                                                          startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
                         }
                     }
                 }

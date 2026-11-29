@@ -9,43 +9,31 @@ public enum ArtTint {
     static let bins = 12
 
     /// Hues in degrees (0 ..< 360), strongest first, from [rgba]: 8-bit RGBA pixels, as a cover
-    /// downsampled to 64x64 gives them. Each pixel weighs its saturation times its value, so greys
-    /// count for almost nothing. The top bin is taken, then the next two bins at least 2 bins away
-    /// from every bin already chosen. A bin's hue is the weighted mean hue of its pixels.
+    /// downsampled to 64x64 gives them. Near-greys are skipped (saturation under 0.25 or value
+    /// under 0.2: they carry a faint hue that isn't the cover's colour, so a silver helmet read
+    /// blue); the rest weigh saturation squared times value in a 12-bin hue histogram. The top bin
+    /// is taken, then the next two at least 2 bins away from every chosen bin, each holding over
+    /// 4% of the total. A bin's hue is its centre. The same numbers as Android's ArtTint.kt.
     public static func hues(rgba: [UInt8]) -> [Double] {
-        let count = rgba.count / 4
-        guard count > 0 else { return [bronzeHue] }
         var weight = [Double](repeating: 0, count: bins)
-        var x = [Double](repeating: 0, count: bins), y = [Double](repeating: 0, count: bins)
-        for p in 0..<count {
+        for p in 0..<(rgba.count / 4) {
             let r = Double(rgba[p * 4]) / 255, g = Double(rgba[p * 4 + 1]) / 255, b = Double(rgba[p * 4 + 2]) / 255
             let (h, s, v) = hsv(r: r, g: g, b: b)
-            let w = s * v
-            guard w > 0 else { continue }
-            let bin = min(Int(h / 30), bins - 1)
-            weight[bin] += w
-            x[bin] += w * cos(h * .pi / 180)
-            y[bin] += w * sin(h * .pi / 180)
+            guard s >= 0.25, v >= 0.2 else { continue }
+            weight[min(Int(h / 30), bins - 1)] += s * s * v
         }
+        return pick(weight)
+    }
+
+    /// The bins to keep, as hues; bronze when no colour is left
+    static func pick(_ weight: [Double]) -> [Double] {
         let total = weight.reduce(0, +)
-        // Under 2% colour on average: a greyscale cover
-        guard total > Double(count) * 0.02 else { return [bronzeHue] }
-        let order = weight.indices.sorted { weight[$0] > weight[$1] }
+        guard total > 0 else { return [bronzeHue] }
         var chosen: [Int] = []
-        for bin in order where weight[bin] > 0 {
-            if chosen.isEmpty {
-                chosen.append(bin)
-            } else if weight[bin] >= weight[chosen[0]] * 0.05,
-                      chosen.allSatisfy({ distance($0, bin) >= 2 }) {
-                chosen.append(bin)
-            }
-            if chosen.count == 3 { break }
+        for bin in weight.indices.sorted(by: { weight[$0] > weight[$1] }) where chosen.count < 3 {
+            if weight[bin] > total * 0.04, chosen.allSatisfy({ distance($0, bin) >= 2 }) { chosen.append(bin) }
         }
-        return chosen.map { bin in
-            guard x[bin] != 0 || y[bin] != 0 else { return Double(bin) * 30 + 15 }
-            let deg = atan2(y[bin], x[bin]) * 180 / .pi
-            return deg < 0 ? deg + 360 : deg
-        }
+        return chosen.isEmpty ? [bronzeHue] : chosen.map { Double($0) * 30 + 15 }
     }
 
     /// Bins apart around the colour wheel: bin 0 and bin 11 are neighbours

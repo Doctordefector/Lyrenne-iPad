@@ -14,31 +14,34 @@ final class ArtTintTests: XCTestCase {
         XCTAssertEqual(ArtTint.hues(rgba: []), [ArtTint.bronzeHue])
     }
 
-    func testOneColourKeepsItsHue() {
-        let hues = ArtTint.hues(rgba: cover { _ in (200, 40, 40) }) // red
-        XCTAssertEqual(hues.count, 1)
-        XCTAssertEqual(hues[0], 0, accuracy: 0.5)
+    func testOneColourGivesItsBin() {
+        XCTAssertEqual(ArtTint.hues(rgba: cover { _ in (200, 40, 40) }), [15]) // red, bin 0
     }
 
     func testStrongestFirstAndNeighboursSkipped() {
         // Half saturated blue, a quarter orange, a quarter orange-yellow right next to it
         let hues = ArtTint.hues(rgba: cover { i in
             switch i % 4 {
-            case 0, 1: (20, 40, 220)  // blue, 234 degrees
-            case 2: (230, 120, 20)    // orange, 29 degrees
-            default: (230, 150, 20)   // 37 degrees: one bin from orange, so not taken
+            case 0, 1: (20, 40, 220)  // blue, 234 degrees: bin 7
+            case 2: (230, 120, 20)    // orange, 29 degrees: bin 0
+            default: (230, 150, 20)   // 37 degrees, bin 1: next to orange, so not taken
             }
         })
-        XCTAssertEqual(hues.count, 2)
-        XCTAssertEqual(hues[0], 234, accuracy: 0.5)
-        XCTAssertLessThan(abs(hues[1] - 33), 8)
+        XCTAssertEqual(hues, [225, 15])
     }
 
-    func testGreysBarelyCount() {
-        // Mostly grey with a small patch of green: green is still the hue
-        let hues = ArtTint.hues(rgba: cover { i in i % 10 == 0 ? (30, 200, 60) : (128, 128, 128) })
-        XCTAssertEqual(hues.count, 1)
-        XCTAssertEqual(hues[0], 129, accuracy: 2)
+    func testNearGreysAreSkipped() {
+        // A silver cover whose greys lean faintly blue, with a small gold patch: gold is the hue
+        let hues = ArtTint.hues(rgba: cover { i in i % 8 == 0 ? (227, 192, 137) : (180, 186, 200) })
+        XCTAssertEqual(hues, [45])
+        // Dark pixels count for nothing, however saturated
+        XCTAssertEqual(ArtTint.hues(rgba: cover { _ in (40, 0, 0) }), [ArtTint.bronzeHue])
+    }
+
+    func testSmallBinsAreIgnored() {
+        // Green over a few red pixels: red holds under 4% of the weight
+        let hues = ArtTint.hues(rgba: cover { i in i % 50 == 0 ? (220, 30, 30) : (30, 200, 60) })
+        XCTAssertEqual(hues, [135])
     }
 
     func testHueWrapsAroundRed() {
