@@ -47,7 +47,7 @@ struct NowPlayingView: View {
             Backdrop(palette: palette, playing: player.isPlaying, visible: !showLyrics)
             if let song = player.current {
                 GeometryReader { g in
-                    let side = max(160, min(g.size.width - 56, 520, g.size.height * 0.4)) // room for the lyrics card in landscape
+                    let side = max(160, min(g.size.width - 56, 520, g.size.height * 0.36)) // room for the lyrics card in landscape
                     ScrollView {
                         VStack(spacing: 22) {
                             topBar(song)

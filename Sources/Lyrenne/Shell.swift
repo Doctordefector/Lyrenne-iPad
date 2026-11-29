@@ -7,7 +7,7 @@ import LyrenneCore
 
 /// The navigation shell. Regular width (an iPad full screen or most splits): a 72 point rail, the
 /// browsing column, and Now Playing as a permanent right pane at 40%, with the queue as a third
-/// column from 1200 points. Compact width (Slide Over, narrow splits): a bottom bar, the
+/// column from 1200 points when browsing still keeps 440. Compact width (Slide Over, narrow splits): a bottom bar, the
 /// floating mini player dock above it, and Now Playing as a sheet from the dock.
 struct ContentView: View {
     // LYRENNE_TAB picks the starting tab (CI screenshots); otherwise Home, or Search for LYRENNE_DEMO
@@ -26,15 +26,19 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { g in
             let wide = sizeClass != .compact
+            let pane = max(320, (g.size.width * 0.4).rounded())
+            // The spec's queue column starts at 1200, but an 11" iPad in landscape (1194 to 1210)
+            // would be left a 350 point browsing column; it waits until browsing keeps 440
+            let queueColumn = g.size.width >= 1200 && g.size.width - LyrenneTokens.railWidth - pane - 300 >= 440
             ZStack {
                 Color.lyBackground.ignoresSafeArea()
                 if wide {
                     HStack(spacing: 0) {
                         Rail(tab: tab, select: select)
                         browser.frame(maxWidth: .infinity)
-                        if g.size.width >= 1200 { QueueColumn().frame(width: 300) }
-                        NowPlayingView(art: art, showLyrics: $showLyrics, showsUpNext: g.size.width < 1200)
-                            .frame(width: max(320, (g.size.width * 0.4).rounded()))
+                        if queueColumn { QueueColumn().frame(width: 300) }
+                        NowPlayingView(art: art, showLyrics: $showLyrics, showsUpNext: !queueColumn)
+                            .frame(width: pane)
                     }
                 } else {
                     browser
