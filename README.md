@@ -21,7 +21,7 @@ Made by Andrei ([Doctordefector](https://github.com/Doctordefector)) with love <
 - Mix (the gold Mix pill on Home): 40 songs on demand, part ones you know and have not heard lately,
   part ones you have never played. Pick Familiar, Balanced or Discover, then Play, Another, or
   Save as playlist (signed in, it lands on YouTube and so on your other devices)
-- Count plays on YouTube (Library > Account, off until you switch it on): songs you finish here
+- Count plays on YouTube (Settings, the lyre at the top of the rail; off until you switch it on): songs you finish here
   join your YouTube Music history, so recommendations and mixes see the iPad as well as the phone
 - Autoplay: the queue tops itself up with YouTube Music's radio for the playing song
 - Queue (the Up next card under the lyrics, or the third column on a 13" iPad in landscape): jump to, swipe to remove. Long-press any song: Play next, Add to queue, Download
@@ -120,7 +120,7 @@ it with `c=WEB_REMIX`, a random 16-character `cpn` and `ver=2` added.
 
 It writes to somebody's Google account, so it is deliberately tame. Do not loosen these:
 
-- **Off until switched on** (`reportPlaysToYouTube` in UserDefaults; Library > Account, and offered
+- **Off until switched on** (`reportPlaysToYouTube` in UserDefaults; in Settings, and offered
   once in the Mix sheet). Only while signed in. Podcast episodes are not reported.
 - **A real listen only**: half the song or four minutes heard, counted by `ListenTracker` from
   position that advanced by playing. A seek adds nothing, a pause stops the count, a song under
