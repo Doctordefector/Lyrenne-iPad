@@ -169,6 +169,7 @@ jobs:
           shot 7-landscape-playing 40 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky"
           shot 7-landscape-lyrics 40 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky" SIMCTL_CHILD_LYRENNE_LYRICS=1
           shot 7-landscape-library 8 SIMCTL_CHILD_LYRENNE_TAB=Library
+          shot 8-settings 8 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_SETTINGS=1
           xcrun simctl spawn "$ipad" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
       - name: Crash logs, if any
         if: always()

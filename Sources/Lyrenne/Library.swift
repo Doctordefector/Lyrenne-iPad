@@ -259,6 +259,8 @@ struct LibraryView: View {
     @State private var showLogin = false
     @State private var naming = false
     @State private var newName = ""
+    @State private var showSettings = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         // Downloads stay reachable signed in or not: they're what plays offline
@@ -276,12 +278,21 @@ struct LibraryView: View {
         .background(Color.lyBackground)
         .newPlaylistAlert(isPresented: $naming, name: $newName) { await library.create($0, with: nil) }
         .signInSheet(isPresented: $showLogin)
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
     private var header: some View {
         HStack {
             Text("Library").lyrenneType(.headline).foregroundStyle(Color.lyOnSurface)
             Spacer()
+            // No rail on a narrow split, so Settings opens from here
+            if sizeClass == .compact {
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.gold)
+                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                }
+                .accessibilityLabel("Settings")
+            }
             if session.signedIn {
                 Button { naming = true } label: {
                     Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.gold)

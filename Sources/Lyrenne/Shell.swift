@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var showPlayer = false
     @State private var showLyrics = false
     @State private var sheetDrag: CGFloat = 0
+    @State private var showSettings = ProcessInfo.processInfo.environment["LYRENNE_SETTINGS"] != nil // CI screenshots
     @Namespace private var art
 
     var body: some View {
@@ -34,7 +35,7 @@ struct ContentView: View {
                 Color.lyBackground.ignoresSafeArea()
                 if wide {
                     HStack(spacing: 0) {
-                        Rail(tab: tab, select: select)
+                        Rail(tab: tab, select: select) { showSettings = true }
                         browser.frame(maxWidth: .infinity)
                         if queueColumn { QueueColumn().frame(width: 300) }
                         NowPlayingView(art: art, showLyrics: $showLyrics, showsUpNext: !queueColumn)
@@ -67,6 +68,7 @@ struct ContentView: View {
             }
         }
         .task(id: player.current?.thumbnail) { await palettes.load(player.current?.thumbnail) }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
         .task {
             // LYRENNE_LANDSCAPE=1: turn to landscape (CI screenshots)
             guard ProcessInfo.processInfo.environment["LYRENNE_LANDSCAPE"] != nil else { return }
@@ -201,16 +203,22 @@ private struct TabItem: View {
 struct Rail: View {
     let tab: String
     let select: (String) -> Void
+    let openSettings: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
-            // The app icon's lyre, in gold
-            LyreMark()
-                .fill(Color.gold)
-                .frame(width: 34, height: 34)
-                .frame(width: 44, height: 44)
-                .padding(.top, 14).padding(.bottom, 10)
-                .accessibilityHidden(true)
+            // The app icon's lyre, in gold; it opens Settings
+            Button(action: openSettings) {
+                LyreMark()
+                    .fill(Color.gold)
+                    .frame(width: 34, height: 34)
+                    .frame(width: 56, height: 56)
+                    .background(Color.lyContainer, in: .circle)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 10).padding(.bottom, 8)
+            .accessibilityLabel("Settings")
             ForEach(primaryTabs, id: \.0) { name, icon in
                 TabItem(name: name, icon: icon, selected: tab == name) { select(name) }
             }

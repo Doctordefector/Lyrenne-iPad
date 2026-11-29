@@ -1,0 +1,99 @@
+// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
+// the package still builds there and the core tests can run.
+#if canImport(UIKit)
+import SwiftUI
+import LyrenneCore
+
+/// Settings, behind the lyre at the top of the rail (and the gear in Library on a narrow split).
+/// Only switches the app already has, gathered in one place.
+struct SettingsSheet: View {
+    @Environment(Session.self) private var session
+    @Environment(Player.self) private var player
+    @Environment(DownloadStore.self) private var downloads
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
+    @AppStorage("lyricsRomanize") private var romanize = true
+    @AppStorage("togetherName") private var togetherName = "iPad"
+    @AppStorage("searchHistory") private var searchHistory = ""
+    @State private var showLogin = false
+    @State private var confirmSignOut = false
+
+    var body: some View {
+        @Bindable var player = player
+        NavigationStack {
+            List {
+                Section {
+                    if session.signedIn {
+                        Label("Signed in to YouTube Music", systemImage: "person.crop.circle.fill.badge.checkmark")
+                        Toggle(isOn: $reportPlays) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Count plays on YouTube")
+                                Text("Songs you finish here join your YouTube Music history")
+                                    .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+                            }
+                        }
+                        Button("Sign out", role: .destructive) { confirmSignOut = true }
+                    } else {
+                        Text(session.message ?? "Sign in to bring your liked songs and playlists, and to save mixes.")
+                            .foregroundStyle(Color.lyOnSurfaceVariant)
+                        Button("Sign in") { showLogin = true }.foregroundStyle(Color.gold)
+                    }
+                } header: { header("Account") }
+
+                Section {
+                    Toggle("Autoplay similar songs", isOn: $player.autoplay)
+                } header: { header("Playback") } footer: {
+                    Text("When the queue runs out, songs like the last one keep playing.")
+                }
+
+                Section {
+                    Toggle("Show how lyrics read", isOn: $romanize)
+                } header: { header("Lyrics") } footer: {
+                    Text("Romanized Japanese, Korean, Chinese, Cyrillic and other scripts under each line.")
+                }
+
+                Section {
+                    TextField("Your name", text: $togetherName)
+                } header: { header("Listen Together") } footer: {
+                    Text("What the host and others in the room see.")
+                }
+
+                Section {
+                    LabeledContent("Downloads", value: downloads.songs.count == 1 ? "1 song" : "\(downloads.songs.count) songs")
+                    Button("Clear recent searches") { searchHistory = "" }
+                        .disabled(searchHistory.isEmpty)
+                } header: { header("On this iPad") } footer: {
+                    Text("Downloads are also in the Files app under On My iPad > Lyrenne.")
+                }
+
+                Section {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    Link("Lyrenne for iPad on GitHub", destination: URL(string: "https://github.com/Doctordefector/Lyrenne-iPad")!)
+                    Link("Made by Andrei with love <3", destination: URL(string: "https://github.com/Doctordefector")!)
+                } header: { header("About") } footer: {
+                    Text("Free and open source (GPL-3.0). Set in Plus Jakarta Sans, under the SIL Open Font License.")
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.lySurface)
+            .tint(.gold)
+            .listRowBackground(Color.lyContainer)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Sign out of YouTube Music?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { session.signOut() }
+            } message: {
+                Text("Downloads stay on this iPad.")
+            }
+        }
+        .presentationBackground(Color.lySurface)
+        .signInSheet(isPresented: $showLogin)
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title).lyrenneType(.label).foregroundStyle(Color.gold).textCase(nil)
+    }
+}
+#endif
