@@ -6,8 +6,25 @@ import FoundationNetworking
 public struct LyricLine: Hashable, Sendable {
     public let time: TimeInterval
     public let text: String
+    /// Each sung word's own timing, when the provider gives it (Apple's TTML); empty otherwise
+    public let words: [LyricWord]
 
-    public init(time: TimeInterval, text: String) { self.time = time; self.text = text }
+    public init(time: TimeInterval, text: String, words: [LyricWord] = []) { self.time = time; self.text = text; self.words = words }
+}
+
+/// One timed piece of a line: a word, or a syllable when the provider splits words
+public struct LyricWord: Hashable, Sendable {
+    public let time: TimeInterval
+    public let end: TimeInterval
+    public let text: String
+    /// A space follows, so the next piece starts a new word
+    public let spaceAfter: Bool
+    /// Sung as a background vocal, shown smaller under the lead
+    public let background: Bool
+
+    public init(time: TimeInterval, end: TimeInterval, text: String, spaceAfter: Bool, background: Bool) {
+        self.time = time; self.end = end; self.text = text; self.spaceAfter = spaceAfter; self.background = background
+    }
 }
 
 /// "3:45", "1:02:03" or "27.395" in seconds
@@ -130,14 +147,26 @@ public enum Lyrics {
         text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { LyricLine(time: 0, text: String($0)) }
     }
 
-    /// Apple's TTML, one line per <p>. ponytail: line timing only; desktop also highlights each
-    /// word from the <span> times, add that here if the iPad grows word highlighting.
+    /// Apple's TTML, one line per <p>, with each word's timing from its <span> for the karaoke fill
     static func ttml(_ xml: String) -> [LyricLine] {
         xml.matches(of: /<p\s[^>]*?begin="([^"]+)"[^>]*>(.*?)<\/p>/).compactMap { m in
             guard let time = seconds(m.output.1) else { return nil }
             // Backing vocals ride inline after the lead, "(like this)", so they need a space
             let text = String(m.output.2).replacing(/<span[^>]*x-bg[^>]*>/, with: " ").replacing(/<[^>]+>/, with: "")
-            return LyricLine(time: time, text: unescape(text).trimmingCharacters(in: .whitespaces))
+            return LyricLine(time: time, text: unescape(text).trimmingCharacters(in: .whitespaces), words: ttmlWords(String(m.output.2)))
+        }
+    }
+
+    /// The timed <span>s of one <p>. Background vocals sit inside a span marked x-bg, after the lead.
+    static func ttmlWords(_ p: String) -> [LyricWord] {
+        let background = p.firstRange(of: /<span[^>]*x-bg[^>]*>/)?.lowerBound
+        return p.matches(of: /<span[^>]*?begin="([^"]+)"[^>]*?end="([^"]+)"[^>]*>([^<]*)<\/span>(\s*)/).compactMap { m in
+            guard let begin = seconds(m.output.1), let end = seconds(m.output.2) else { return nil }
+            let raw = unescape(String(m.output.3))
+            let text = raw.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { return nil }
+            return LyricWord(time: begin, end: end, text: text, spaceAfter: !m.output.4.isEmpty || raw.hasSuffix(" "),
+                             background: background.map { m.range.lowerBound > $0 } ?? false)
         }
     }
 
