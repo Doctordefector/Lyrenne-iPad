@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.4.0",
+          "date": "2026-11-29T19:50:59Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\nA new look, shared with Lyrenne for Android:\n\n- **Bronze and gold**, warm near-black surfaces and Plus Jakarta Sans throughout\n- **The cover colours the room**: Now Playing, the mini player, the lyrics card and album headers take their colour from the cover, over a slow drifting backdrop that pauses with the music\n- **Lyrics first**: a live lyrics card right under the controls, and full-screen lyrics (tap the card or the cover) that light up word by word when the lyrics provider times each word\n- **New layout**: a sidebar rail, browsing in the middle and Now Playing always on the right; the queue gets its own column on a 13\" iPad in landscape. In a narrow split you get a bottom bar, a floating mini player and a swipe-down player\n- **Home** with a greeting, a quick grid and shelves; **album and playlist pages** with a cover-tinted header; a new **search** field with recent searches; **Library** in Liked, Playlists and Downloads\n- Respects Reduce Motion",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.4.0/Lyrenne-0.4.0.ipa",
+          "size": 1390534,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.0",
           "date": "2026-11-28T20:12:51Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore; the IPA is unsigned.\n\n- **Mix**, the gold button on Home: 40 songs whenever you want them, part ones you know and haven't heard lately, part ones you've never played. Pick Familiar, Balanced or Discover, then Play, Another, or Save as playlist (signed in, it's saved to YouTube, so it's on your phone too).\n- **Count plays on YouTube** (Library > Account, off until you turn it on): songs you finish here join your YouTube Music history, so recommendations and mixes see the iPad as well as your phone. Only real listens count (half the song or four minutes), one at a time, and it's capped so it can't flood your account.\n- Everything else from the README: search, home, library, downloads, lyrics tools, autoplay, Listen Together as a guest.",
