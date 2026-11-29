@@ -104,6 +104,11 @@ jobs:
           sleep 40
           xcrun simctl io "$ipad" screenshot shots/1-playing.png
           xcrun simctl spawn "$ipad" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
+          # The same song in full-screen lyrics
+          xcrun simctl terminate "$ipad" com.lyrenne.ipad || true
+          SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky" SIMCTL_CHILD_LYRENNE_LYRICS=1 xcrun simctl launch "$ipad" com.lyrenne.ipad
+          sleep 40
+          xcrun simctl io "$ipad" screenshot shots/6-lyrics.png
           # YouTube refuses runner IPs ("confirm you're not a bot"), so prove playback offline:
           # a spoken test tone placed as a download, played through the same AVPlayer path
           # Two of them, to see the switch to the next song reset time, title and cover

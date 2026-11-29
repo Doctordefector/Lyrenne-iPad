@@ -441,6 +441,7 @@ struct PlaylistView: View {
     @State private var loading = true
     @State private var confirmDelete = false
     @State private var headerY: CGFloat = 0
+    @State private var headerRest: CGFloat?
 
     /// The whole playlist once loaded (kept in the library, so edits show here), else the pages so far
     private var songs: [Song] { library.songs[playlist.id] ?? partial }
@@ -453,7 +454,11 @@ struct PlaylistView: View {
     var body: some View {
         List {
             header
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("collection")).minY } action: { headerY = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
+                    // Measured against where it first rests, so it is 0 there and negative scrolled up
+                    if headerRest == nil { headerRest = y }
+                    headerY = y - (headerRest ?? y)
+                }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -474,7 +479,6 @@ struct PlaylistView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .coordinateSpace(.named("collection"))
         .background { CollectionBackdrop(tint: palettes.palette(for: art).header, offset: headerY) }
         .overlay {
             if loading && songs.isEmpty { ProgressView().padding(.top, 320) }

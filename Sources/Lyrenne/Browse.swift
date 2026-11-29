@@ -328,18 +328,22 @@ struct ArtistView: View {
     @State private var page: ArtistPage?
     @State private var failed = false
     @State private var headerY: CGFloat = 0
+    @State private var headerRest: CGFloat?
 
     var body: some View {
         let art = page?.thumbnail ?? artist.thumbnail
         ScrollView {
             VStack(alignment: .leading, spacing: LyrenneTokens.sectionGap) {
                 header
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("collection")).minY } action: { headerY = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
+                    // Measured against where it first rests, so it is 0 there and negative scrolled up
+                    if headerRest == nil { headerRest = y }
+                    headerY = y - (headerRest ?? y)
+                }
                 ForEach(Array((page?.shelves ?? []).enumerated()), id: \.offset) { ShelfView(shelf: $0.element) }
             }
             .padding(.bottom, 24)
         }
-        .coordinateSpace(.named("collection"))
         .scrollIndicators(.hidden)
         .background { CollectionBackdrop(tint: palettes.palette(for: art).header, offset: headerY) }
         .collectionBar(title: page?.title ?? artist.title, collapsed: headerY < -300)

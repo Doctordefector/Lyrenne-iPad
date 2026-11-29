@@ -62,6 +62,12 @@ struct ContentView: View {
             }
         }
         .task(id: player.current?.thumbnail) { await palettes.load(player.current?.thumbnail) }
+        .task {
+            // LYRENNE_LYRICS=1: open full-screen lyrics once the demo song is up (CI screenshots)
+            guard ProcessInfo.processInfo.environment["LYRENNE_LYRICS"] != nil else { return }
+            try? await Task.sleep(for: .seconds(25))
+            showLyrics = true
+        }
         // Nothing left to show in the sheet once its song is gone
         .onChange(of: player.current == nil) { _, none in if none { showPlayer = false } }
     }
