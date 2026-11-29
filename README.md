@@ -18,23 +18,24 @@ Made by Andrei ([Doctordefector](https://github.com/Doctordefector)) with love <
 - Downloads (top of Library, signed in or not): songs kept for offline listening; downloaded songs always play from disk. They
   are also in the Files app under **On My iPad > Lyrenne** as `Artist - Title [id].m4a` (the id is
   how the app finds them; deleting one there removes the download)
-- Mix (the gold button on Home): 40 songs on demand, part ones you know and have not heard lately,
+- Mix (the gold Mix pill on Home): 40 songs on demand, part ones you know and have not heard lately,
   part ones you have never played. Pick Familiar, Balanced or Discover, then Play, Another, or
   Save as playlist (signed in, it lands on YouTube and so on your other devices)
 - Count plays on YouTube (Library > Account, off until you switch it on): songs you finish here
   join your YouTube Music history, so recommendations and mixes see the iPad as well as the phone
 - Autoplay: the queue tops itself up with YouTube Music's radio for the playing song
-- Queue (the list button beside the heart, under the song): jump to, swipe to remove. Long-press any song: Play next, Add to queue, Download
+- Queue (the Up next card under the lyrics, or the third column on a 13" iPad in landscape): jump to, swipe to remove. Long-press any song: Play next, Add to queue, Download
 - Shuffle what's left of the queue; repeat all or repeat one
 - Synced lyrics from lrclib (tap a line to seek), plain lyrics when that's all there is
-- Lyrics tools above the lyrics: move a song's lyrics earlier or later (timer), show how
+- Full-screen lyrics (tap the lyrics card or the cover), word by word when the provider times words. Lyrics tools in its top bar: move a song's lyrics earlier or later (timer), show how
   Japanese, Korean, Chinese, Cyrillic and other scripts read under each line (on by default), and
   edit or write a song's lyrics (LRC or plain). All three are kept per song, as on desktop
 - Keeps playing in the background and with the screen locked; lock screen / Control Center controls with artwork
 - Listen Together (guest): join a room started in desktop or Android Lyrenne with its code; the
   host's songs, play/pause and seeks follow here. Hosting from the iPad is not built
-- iPad only, split view: browsing on the left, now playing and lyrics on the right, over the
-  blurred cover. Gold accent and app icon from desktop
+- iPad only. The Lyrenne look (`docs/LYRENNE_LOOK.md`, shared with Android): a rail, browsing, and
+  Now Playing as a permanent pane over a backdrop tinted by the cover; a bottom bar and floating mini
+  player in narrow splits. Bronze and gold, Plus Jakarta Sans (SIL OFL, `Sources/Lyrenne/Resources/Fonts`)
 
 Left out on purpose: Discord, Last.fm, hosting a Listen Together room, equalizer, crossfade.
 
