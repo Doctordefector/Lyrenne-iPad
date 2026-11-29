@@ -204,11 +204,12 @@ struct Rail: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            // The bronze ring of the logo
-            Text("L").font(LyrenneFont.font(18, 800)).foregroundStyle(Color.gold)
-                .frame(width: 40, height: 40)
-                .overlay(Circle().strokeBorder(Color.bronze, lineWidth: 3))
-                .padding(.top, 16).padding(.bottom, 12)
+            // The app icon's lyre, in gold
+            LyreMark()
+                .fill(Color.gold)
+                .frame(width: 34, height: 34)
+                .frame(width: 44, height: 44)
+                .padding(.top, 14).padding(.bottom, 10)
                 .accessibilityHidden(true)
             ForEach(primaryTabs, id: \.0) { name, icon in
                 TabItem(name: name, icon: icon, selected: tab == name) { select(name) }
@@ -300,6 +301,43 @@ struct MiniDock: View {
             .accessibilityElement(children: .contain)
             .accessibilityAction(named: "Open Now Playing", open)
         }
+    }
+}
+/// The lyre of the app icon (Resources/AppIcon.png), as a shape: crossbar, arms, five strings and
+/// the sound box. Drawn on the icon's 1024 grid, cropped to the lyre (x 266 to 758, y 253 to 822).
+struct LyreMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        let minX: CGFloat = 266, minY: CGFloat = 253, side: CGFloat = 569 // the lyre's height; width 492
+        let scale = min(rect.width, rect.height) / side
+        let dx = rect.midX - (minX + 246) * scale, dy = rect.midY - (minY + side / 2) * scale
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * scale + dx, y: y * scale + dy) }
+        // Crossbar with its angled ends
+        var bar = Path()
+        bar.addLines([pt(268, 282), pt(284, 253), pt(740, 253), pt(756, 282), pt(740, 311), pt(284, 311)])
+        bar.closeSubpath()
+        // Arms: a thick U from under the crossbar down to the sound box
+        var arms = Path()
+        arms.move(to: pt(322, 300))
+        arms.addCurve(to: pt(512, 688), control1: pt(262, 470), control2: pt(350, 688))
+        arms.addCurve(to: pt(702, 300), control1: pt(674, 688), control2: pt(762, 470))
+        // Five strings
+        var strings = Path()
+        for x in [436, 478, 520, 562, 604] as [CGFloat] {
+            strings.addRect(CGRect(origin: pt(x - 7, 305), size: CGSize(width: 14 * scale, height: 385 * scale)))
+        }
+        // Sound box
+        var box = Path()
+        box.move(to: pt(388, 696))
+        box.addLine(to: pt(636, 696))
+        box.addCurve(to: pt(512, 822), control1: pt(626, 790), control2: pt(586, 822))
+        box.addCurve(to: pt(388, 696), control1: pt(438, 822), control2: pt(398, 790))
+        box.closeSubpath()
+        // Joined into one outline, so overlaps don't cancel each other out when filled
+        let path = bar
+            .union(arms.strokedPath(StrokeStyle(lineWidth: 58 * scale, lineCap: .butt)))
+            .union(strings)
+            .union(box)
+        return path
     }
 }
 #endif
