@@ -16,13 +16,17 @@
       "bundleIdentifier": "com.lyrenne.ipad",
       "developerName": "Doctordefector",
       "subtitle": "YouTube Music with synced lyrics",
-      "localizedDescription": "A YouTube Music player built for the iPad's big screen: browsing on the left, now playing and synced lyrics on the right.\n\n- Your real library: sign in with Google for your liked songs and playlists\n- Home, search, artist and album pages\n- Synced lyrics, with timing tweaks, editing and romanized Japanese, Korean, Chinese and Cyrillic\n- Keeps playing in the background and on the lock screen\n- Downloads for offline listening\n- Autoplay, queue, shuffle and repeat\n- Listen Together: join a room hosted in desktop or Android Lyrenne\n\nFree and open source (GPL-3.0), no ads. iPad only.",
+      "localizedDescription": "A YouTube Music player built for the iPad's big screen: browsing on the left, now playing and synced lyrics on the right.\n\n- Your real library: sign in with Google for your liked songs and playlists\n- Home, search, artist and album pages\n- Mix: 40 songs on demand, ones you know and haven't heard lately plus ones you've never played\n- Synced lyrics, with timing tweaks, editing and romanized Japanese, Korean, Chinese and Cyrillic\n- Keeps playing in the background and on the lock screen\n- Downloads for offline listening\n- Autoplay, queue, shuffle and repeat\n- Listen Together: join a room hosted in desktop or Android Lyrenne\n\nFree and open source (GPL-3.0), no ads. iPad only.",
       "iconURL": "https://raw.githubusercontent.com/Doctordefector/Lyrenne-iPad/main/Resources/AppIcon.png",
       "tintColor": "#A37C43",
       "category": "entertainment",
       "screenshots": {
         "ipad": [
-          "https://raw.githubusercontent.com/Doctordefector/Lyrenne-iPad/main/Resources/screenshots/home.jpg"
+          {
+            "imageURL": "https://raw.githubusercontent.com/Doctordefector/Lyrenne-iPad/main/Resources/screenshots/home.jpg",
+            "width": 1668,
+            "height": 2420
+          }
         ]
       },
       "appPermissions": {

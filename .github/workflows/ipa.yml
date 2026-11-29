@@ -37,6 +37,20 @@ jobs:
         run: xtool --version
       - name: Build
         run: xtool dev build --configuration release --ipa
+      # xtool's .ipa carries no code signature at all, which no Xcode build does, and SideStore
+      # called it corrupt. Signed ad hoc (no certificate, nothing personal) like an Xcode export
+      # meant for sideloading; the sideloading app replaces it with the user's own signature.
+      - name: Sign ad hoc and repackage
+        run: |
+          set -x
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir "$RUNNER_TEMP/ipa" && cd "$RUNNER_TEMP/ipa"
+          unzip -q "$GITHUB_WORKSPACE/xtool/Lyrenne.ipa"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der Payload/Lyrenne.app
+          codesign --verify --strict --verbose=2 Payload/Lyrenne.app
+          rm "$GITHUB_WORKSPACE/xtool/Lyrenne.ipa"
+          zip -qr -X "$GITHUB_WORKSPACE/xtool/Lyrenne.ipa" Payload
+      - name: Check the .ipa the way SideStore reads it
+        run: python3 scripts/check-ipa.py xtool/Lyrenne.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Lyrenne-iPad
