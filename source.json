@@ -39,7 +39,7 @@
           "date": "2026-11-28T20:12:51Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore; the IPA is unsigned.\n\n- **Mix**, the gold button on Home: 40 songs whenever you want them, part ones you know and haven't heard lately, part ones you've never played. Pick Familiar, Balanced or Discover, then Play, Another, or Save as playlist (signed in, it's saved to YouTube, so it's on your phone too).\n- **Count plays on YouTube** (Library > Account, off until you turn it on): songs you finish here join your YouTube Music history, so recommendations and mixes see the iPad as well as your phone. Only real listens count (half the song or four minutes), one at a time, and it's capped so it can't flood your account.\n- Everything else from the README: search, home, library, downloads, lyrics tools, autoplay, Listen Together as a guest.",
           "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.3.0/Lyrenne-0.3.0.ipa",
-          "size": 3231082,
+          "size": 855369,
           "minOSVersion": "17.0"
         },
         {
