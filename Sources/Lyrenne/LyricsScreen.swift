@@ -275,8 +275,8 @@ struct KaraokeWord: View {
                         label.foregroundStyle(Color.white)
                             .mask {
                                 GeometryReader { g in
-                                    let edge = min(1, 12 / max(g.size.width, 1))
-                                    let head = progress * (1 + edge)
+                                    let edge: Double = min(1, 12 / Double(max(g.size.width, 1)))
+                                    let head: Double = progress * (1 + edge)
                                     LinearGradient(stops: [.init(color: .black, location: 0),
                                                            .init(color: .black, location: min(max(head - edge, 0), 1)),
                                                            .init(color: .clear, location: min(max(head, 0), 1))],

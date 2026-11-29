@@ -229,7 +229,7 @@ struct MiniDock: View {
     var body: some View {
         if let song = player.current {
             let palette = palettes.palette(for: song.thumbnail)
-            let fraction = player.duration > 0 ? min(max(player.time / player.duration, 0), 1) : 0
+            let fraction: CGFloat = player.duration > 0 ? CGFloat(min(max(player.time / player.duration, 0), 1)) : 0
             HStack(spacing: 12) {
                 Cover(url: song.thumbnail)
                     .frame(width: 44, height: 44)

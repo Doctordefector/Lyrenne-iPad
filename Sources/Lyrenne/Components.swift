@@ -40,15 +40,23 @@ struct Equalizer: View {
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(0..<3, id: \.self) { i in
-                    let rest: [CGFloat] = [8, 13, 6]
-                    let live = 4 + 10 * abs(sin(t * (4.3 + Double(i) * 1.7) + Double(i) * 1.1))
                     Capsule().fill(Color.gold)
-                        .frame(width: 3, height: playing && !reduceMotion ? CGFloat(live) : rest[i])
+                        .frame(width: 3, height: playing && !reduceMotion ? Self.height(t, i) : Self.rest[i])
                 }
             }
             .frame(width: 15, height: 14, alignment: .bottom)
         }
         .accessibilityHidden(true)
+    }
+
+    private static let rest: [CGFloat] = [8, 13, 6]
+
+    /// Each bar bounces at its own speed
+    private static func height(_ t: Double, _ i: Int) -> CGFloat {
+        let bar = Double(i)
+        let speed: Double = 4.3 + bar * 1.7
+        let wave: Double = sin(t * speed + bar * 1.1)
+        return CGFloat(4 + 10 * abs(wave))
     }
 }
 

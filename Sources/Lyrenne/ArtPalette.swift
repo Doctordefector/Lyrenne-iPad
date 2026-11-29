@@ -97,10 +97,11 @@ struct Backdrop: View {
                                 (0.25, 0.18, 0.75, 1.0, 0), (0.85, 0.45, 0.65, 0.8, 2.1), (0.35, 0.85, 0.7, 1.2, 4.2),
                             ]
                             for (i, home) in homes.enumerated() {
-                                let angle = t * loop * home.speed + home.phase
-                                let center = CGPoint(x: size.width * (home.x + 0.12 * cos(angle)),
-                                                     y: size.height * (home.y + 0.08 * sin(angle * 1.3)))
-                                let radius = reach * home.r
+                                let angle: Double = t * loop * home.speed + home.phase
+                                let fx: Double = home.x + 0.12 * cos(angle)
+                                let fy: Double = home.y + 0.08 * sin(angle * 1.3)
+                                let center = CGPoint(x: size.width * CGFloat(fx), y: size.height * CGFloat(fy))
+                                let radius: CGFloat = reach * CGFloat(home.r)
                                 let color = palette.blob(i)
                                 gc.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
                                         with: .radialGradient(Gradient(colors: [color, color.opacity(0.55), color.opacity(0)]),

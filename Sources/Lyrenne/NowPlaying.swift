@@ -158,8 +158,9 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.4), value: player.isPlaying)
         .visualEffect { content, proxy in
             // Scrolled up past its top: shrink toward the cards and fade
-            let gone = shrink ? min(max(-proxy.frame(in: .scrollView).minY / max(proxy.size.height, 1), 0), 1) : 0
-            return content.scaleEffect(1 - 0.3 * gone, anchor: .bottom).opacity(1 - gone)
+            let top: CGFloat = proxy.frame(in: .scrollView).minY
+            let gone: CGFloat = shrink ? min(max(-top / max(proxy.size.height, 1), 0), 1) : 0
+            return content.scaleEffect(1 - 0.3 * gone, anchor: .bottom).opacity(Double(1 - gone))
         }
         .onTapGesture { openLyrics() }
         .accessibilityLabel("Cover. Opens the lyrics")
@@ -238,7 +239,7 @@ struct SeekBar: View {
     var body: some View {
         let duration = player.duration
         let shown = scrub ?? player.time
-        let fraction = duration > 0 ? min(max(shown / duration, 0), 1) : 0
+        let fraction: CGFloat = duration > 0 ? CGFloat(min(max(shown / duration, 0), 1)) : 0
         let track: CGFloat = hairline ? 2 : 4
         VStack(spacing: hairline ? 4 : 6) {
             GeometryReader { g in
@@ -256,7 +257,8 @@ struct SeekBar: View {
                     DragGesture(minimumDistance: 0)
                         .onChanged { v in
                             guard duration > 0 else { return }
-                            scrub = min(max(v.location.x / max(g.size.width, 1), 0), 1) * duration
+                            let x = Double(v.location.x / max(g.size.width, 1))
+                            scrub = min(max(x, 0), 1) * duration
                         }
                         .onEnded { _ in
                             if let t = scrub { player.seek(t) }
