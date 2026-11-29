@@ -205,12 +205,21 @@ struct Marquee: View {
 
     var body: some View {
         let overflow = max(0, textWidth - boxWidth)
+        // The truncated line sets the size; the whole line slides in an overlay, which can't
+        // widen the column around it
         Text(text).lyrenneType(type).lineLimit(1)
-            .fixedSize(horizontal: !reduceMotion, vertical: false)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-            .offset(x: shifted ? -overflow : 0)
+            .opacity(reduceMotion || overflow <= 1 ? 1 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+            .overlay(alignment: .leading) {
+                if !reduceMotion {
+                    Text(text).lyrenneType(type).lineLimit(1)
+                        .fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+                        .offset(x: shifted ? -overflow : 0)
+                        .opacity(overflow > 1 ? 1 : 0)
+                }
+            }
             .clipped()
             .task(id: "\(text)|\(overflow > 1)|\(reduceMotion)") {
                 shifted = false
@@ -301,16 +310,16 @@ struct Transport: View {
         HStack(spacing: 0) {
             if !compact {
                 toggleButton("shuffle", active: false, label: "Shuffle upcoming") { player.shuffleUpcoming() }
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
             }
             iconButton("backward.fill", label: "Previous") { player.previous() }
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             PlayButton(playing: player.isPlaying, size: compact ? 56 : 72,
                        loading: player.duration == 0 && player.error == nil) { player.toggle() }
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             iconButton("forward.fill", label: "Next") { player.next() }
             if !compact {
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 toggleButton(player.repeatMode == .one ? "repeat.1" : "repeat", active: player.repeatMode != .off,
                              label: player.repeatMode == .off ? "Repeat off" : player.repeatMode == .all ? "Repeat all" : "Repeat one") {
                     player.repeatMode = switch player.repeatMode { case .off: .all; case .all: .one; case .one: .off }
@@ -324,7 +333,7 @@ struct Transport: View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: LyrenneTokens.iconTransport))
                 .foregroundStyle(Color.lyOnSurface)
-                .frame(width: 56, height: 56)
+                .frame(width: LyrenneTokens.touch, height: 56)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
