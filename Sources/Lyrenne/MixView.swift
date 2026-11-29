@@ -154,7 +154,7 @@ struct MixSheet: View {
     }
 
     /// Offered here once, to someone signed in who has it off; the switch itself lives in
-    /// Library, under Account
+    /// Settings
     private var reporting: some View {
         Toggle(isOn: $reportPlays) {
             VStack(alignment: .leading, spacing: 2) {
