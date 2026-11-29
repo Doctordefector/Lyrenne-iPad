@@ -61,16 +61,20 @@ struct DownloadsView: View {
         List {
             if let current = downloads.current {
                 let title = downloads.pending.isEmpty ? "Downloading 1 song" : "Downloading \(downloads.pending.count + 1) songs"
-                Label(title, systemImage: "arrow.down.circle").foregroundStyle(.secondary).id(current)
+                Label(title, systemImage: "arrow.down.circle").lyrenneType(.secondary)
+                    .foregroundStyle(Color.lyOnSurfaceVariant).id(current)
+                    .frame(minHeight: LyrenneTokens.touch)
+                    .libraryRow()
             }
             ForEach(Array(downloads.songs.enumerated()), id: \.element.id) { i, song in
                 Button { player.play(downloads.songs, at: i) } label: { SongRow(song: song) }
                     .buttonStyle(.plain)
                     .songActions(song)
+                    .libraryRow()
             }
             .onDelete { set in set.map { downloads.songs[$0].id }.forEach(downloads.delete) }
         }
-        .listStyle(.plain)
+        .libraryList()
         .task {
             // LYRENNE_DEMO=downloads: play the downloads (CI plays a test tone from here)
             if ProcessInfo.processInfo.environment["LYRENNE_DEMO"] == "downloads", !downloads.songs.isEmpty {

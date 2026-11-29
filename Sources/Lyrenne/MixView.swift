@@ -71,35 +71,27 @@ struct MixSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 blends
-                Text(store.blend.hint).font(.subheadline).foregroundStyle(.secondary)
+                Text(store.blend.hint).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
                 content
                 if offerReporting == true { reporting }
                 actions
             }
             .padding()
+            .background(Color.lySurface)
             .navigationTitle("Mix")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
         .tint(.gold)
+        .presentationBackground(Color.lySurface)
         .onAppear { if offerReporting == nil { offerReporting = session.signedIn && !reportPlays } }
     }
 
-    /// The one choice. Chips sharing the width, like the search filters.
+    /// The one choice, as pills
     private var blends: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             ForEach(MixBlend.allCases, id: \.self) { blend in
-                let on = store.blend == blend
-                Button { store.blend = blend } label: {
-                    Text(blend.rawValue).font(.footnote.weight(.medium))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .foregroundStyle(on ? Color.onGold : .primary)
-                        .background(on ? Color.gold : Color.secondary.opacity(0.18), in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                Pill(title: blend.rawValue, selected: store.blend == blend) { store.blend = blend }
             }
         }
         .animation(.snappy, value: store.blend)
@@ -113,7 +105,7 @@ struct MixSheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let mix = store.mix {
-            Text("\(mix.songs.count) songs, \(mix.newCount) of them new to you").font(.headline)
+            Text("\(mix.songs.count) songs, \(mix.newCount) of them new to you").lyrenneType(.titleM)
             List {
                 ForEach(Array(mix.songs.enumerated()), id: \.offset) { i, song in
                     Button { play(mix, at: i) } label: { SongRow(song: labelled(song, in: mix)) }
@@ -123,6 +115,7 @@ struct MixSheet: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             status(mix)
         } else {
             ContentUnavailableView {
@@ -156,7 +149,7 @@ struct MixSheet: View {
                 Text("Sign in under Library to save a mix as a playlist")
             }
         }
-        .font(.footnote).foregroundStyle(.secondary)
+        .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
     }
 
     /// Offered here once, to someone signed in who has it off; the switch itself lives in
@@ -170,7 +163,7 @@ struct MixSheet: View {
             }
         }
         .padding(12)
-        .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: 12))
+        .background(Color.lyContainer, in: .rect(cornerRadius: LyrenneTokens.radiusTile))
     }
 
     private var actions: some View {

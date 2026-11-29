@@ -4,7 +4,7 @@
 import SwiftUI
 import LyrenneCore
 
-/// The sidebar's navigation stack, so the player column and song menus can open an artist or album
+/// The browsing column's navigation stack, so the player and song menus can open an artist or album
 @MainActor @Observable
 final class Nav {
     var path = NavigationPath()
@@ -47,31 +47,29 @@ struct HomeView: View {
     @Environment(HomeFeed.self) private var feed
     @Environment(MixStore.self) private var mix
     @Environment(LibraryStore.self) private var library
+    @Environment(Session.self) private var session
     @State private var showMix = false
+    @State private var showLogin = false
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
-                // Above the feed, so it is there before the shelves load and when they don't
-                Button { showMix = true } label: {
-                    HStack(spacing: 12) {
-                        Label("Mix", systemImage: "sparkles").font(.headline)
-                            .padding(.horizontal, 18).padding(.vertical, 10)
-                            .foregroundStyle(Color.onGold)
-                            .background(Color.gold, in: .capsule)
-                        Text("Songs you know and songs you don't, 40 at a time")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    .contentShape(.rect)
+            VStack(alignment: .leading, spacing: LyrenneTokens.sectionGap) {
+                header
+                chips
+                if let first = feed.shelves.first {
+                    QuickGrid(shelf: first)
+                    ForEach(Array(feed.shelves.dropFirst().enumerated()), id: \.offset) { ShelfView(shelf: $0.element) }
+                } else if !feed.failed {
+                    skeleton
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal)
-                ForEach(Array(feed.shelves.enumerated()), id: \.offset) { ShelfView(shelf: $0.element) }
             }
-            .padding(.vertical)
+            .padding(.vertical, 20)
         }
+        .scrollIndicators(.hidden)
+        .background(Color.lyBackground)
         .refreshable { await feed.load() }
         .sheet(isPresented: $showMix) { MixSheet() }
+        .signInSheet(isPresented: $showLogin)
         .task {
             // LYRENNE_MIX=Balanced (a blend's name): open Mix and build one (CI screenshots)
             guard let demo = ProcessInfo.processInfo.environment["LYRENNE_MIX"], mix.mix == nil, !mix.building else { return }
@@ -86,45 +84,116 @@ struct HomeView: View {
                 } actions: {
                     Button("Try again") { Task { await feed.load() } }
                 }
-            } else if feed.shelves.isEmpty {
-                ProgressView()
             }
+        }
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: "Good morning"
+        case 12..<18: "Good afternoon"
+        default: "Good evening"
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            Text(greeting).lyrenneType(.display).foregroundStyle(Color.lyOnSurface).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 12)
+            if session.signedIn {
+                AccountMenu()
+            } else {
+                Button("Sign in") { showLogin = true }
+                    .lyrenneType(.titleM).foregroundStyle(Color.gold)
+                    .frame(minHeight: LyrenneTokens.touch)
+            }
+        }
+        .padding(.horizontal, LyrenneTokens.gutter)
+    }
+
+    /// Mix sits where the mood chips go: always there, before the feed loads and when it doesn't
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                Pill(title: "Mix", icon: "sparkles", selected: true) { showMix = true }
+                Text("Songs you know and songs you don't, 40 at a time")
+                    .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant).lineLimit(1)
+                    .padding(.leading, 4)
+            }
+            .padding(.horizontal, LyrenneTokens.gutter)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: LyrenneTokens.sectionGap) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(0..<8, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile).fill(Color.lyContainer).frame(height: 60).shimmer()
+                }
+            }
+            .padding(.horizontal, LyrenneTokens.gutter)
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 12) {
+                    Capsule().fill(Color.lyContainerHigh).frame(width: 180, height: 18).padding(.horizontal, LyrenneTokens.gutter).shimmer()
+                    ScrollView(.horizontal) {
+                        HStack(spacing: LyrenneTokens.shelfGap) { ForEach(0..<4, id: \.self) { _ in SkeletonCard() } }
+                            .padding(.horizontal, LyrenneTokens.gutter)
+                    }
+                    .scrollDisabled(true)
+                    .scrollIndicators(.hidden)
+                }
+            }
+        }
+        .accessibilityLabel("Loading")
+    }
+}
+
+/// Home's first section: 2 columns by 4 rows of compact tiles. A song plays with its shelf as the queue.
+struct QuickGrid: View {
+    let shelf: Shelf
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(title: shelf.title) { MoreLink(more: shelf.more) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(Array(shelf.items.prefix(8).enumerated()), id: \.offset) { _, item in
+                    ItemLink(item, in: shelf.items) { QuickTile(item: item) }
+                }
+            }
+            .padding(.horizontal, LyrenneTokens.gutter)
         }
     }
 }
 
-/// A titled row of cards. Song-only shelves (Quick picks, Top songs) are rows of songs four
-/// deep instead, as YouTube Music lays them out.
+/// "More" in gold, when the shelf links its whole list
+struct MoreLink: View {
+    let more: Playlist?
+
+    var body: some View {
+        if let more {
+            NavigationLink(value: Item.playlist(more)) {
+                Text("More").lyrenneType(.titleM).foregroundStyle(Color.gold)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// A titled row of tiles
 struct ShelfView: View {
     let shelf: Shelf
 
     var body: some View {
-        let items = Array(shelf.items.enumerated())
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(shelf.title).font(.title3.bold())
-                Spacer()
-                if let more = shelf.more {
-                    NavigationLink("See all", value: Item.playlist(more)).font(.subheadline)
-                }
-            }
-            .padding(.horizontal)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionTitle(title: shelf.title) { MoreLink(more: shelf.more) }
             ScrollView(.horizontal) {
-                if shelf.items.allSatisfy({ $0.song != nil }) {
-                    LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 8), count: min(4, shelf.items.count)), spacing: 20) {
-                        ForEach(items, id: \.offset) { _, item in
-                            ItemLink(item, in: shelf.items) { SongRow(song: item.song!) }.frame(width: 300)
-                        }
+                LazyHStack(alignment: .top, spacing: LyrenneTokens.shelfGap) {
+                    ForEach(Array(shelf.items.enumerated()), id: \.offset) { _, item in
+                        ItemLink(item, in: shelf.items) { ItemCard(item: item) }
                     }
-                    .padding(.horizontal)
-                } else {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(items, id: \.offset) { _, item in
-                            ItemLink(item, in: shelf.items) { ItemCard(item: item) }
-                        }
-                    }
-                    .padding(.horizontal)
                 }
+                .padding(.horizontal, LyrenneTokens.gutter)
             }
             .scrollIndicators(.hidden)
         }
@@ -153,57 +222,6 @@ struct ItemLink<Label: View>: View {
     }
 }
 
-extension Item {
-    /// Artists round, everything else a rounded square
-    func shape(_ radius: CGFloat) -> AnyShape { isArtist ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: radius)) }
-}
-
-struct Cover: View {
-    let url: URL?
-    var icon = "music.note"
-
-    var body: some View {
-        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
-            Image(systemName: icon).foregroundStyle(Color.gold)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.secondary.opacity(0.2))
-        }
-    }
-}
-
-struct ItemCard: View {
-    let item: Item
-
-    var body: some View {
-        VStack(alignment: item.isArtist ? .center : .leading, spacing: 6) {
-            Cover(url: sized(item.thumbnail, 400), icon: item.isArtist ? "person.fill" : "music.note")
-                .frame(width: 150, height: 150)
-                .clipShape(item.shape(12))
-            Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
-            Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .multilineTextAlignment(item.isArtist ? .center : .leading)
-        .frame(width: 150, alignment: item.isArtist ? .center : .leading)
-        .contentShape(.rect)
-    }
-}
-
-/// An album, artist or playlist in a list, beside SongRow
-struct ItemRow: View {
-    let item: Item
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Cover(url: item.thumbnail, icon: item.isArtist ? "person.fill" : "music.note.list")
-                .frame(width: 48, height: 48)
-                .clipShape(item.shape(8))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).lineLimit(1)
-                Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            }
-        }
-    }
-}
-
 /// Where an Item NavigationLink goes
 struct ItemPage: View {
     let item: Item
@@ -211,28 +229,121 @@ struct ItemPage: View {
     var body: some View {
         switch item {
         case .artist(let p): ArtistView(artist: p)
-        case .album(let p), .playlist(let p): PlaylistView(playlist: p)
+        case .album(let p): PlaylistView(playlist: p, numbered: true)
+        case .playlist(let p): PlaylistView(playlist: p)
         case .song: EmptyView()
         }
+    }
+}
+
+// MARK: Collections (album, playlist, artist)
+
+/// Art 220 centred (round for artists), the title, a meta line, then the actions
+struct CollectionHeader<Actions: View>: View {
+    let art: URL?
+    var round = false
+    var icon = "music.note.list"
+    let title: String
+    let meta: String
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Cover(url: sized(art, 600), icon: icon)
+                .font(.system(size: 56))
+                .frame(width: 220, height: 220)
+                .clipShape(round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile)))
+                .artShadow()
+            VStack(spacing: 6) {
+                Text(title).lyrenneType(.headline).foregroundStyle(Color.lyOnSurface)
+                    .multilineTextAlignment(.center).lineLimit(3)
+                if !meta.isEmpty {
+                    Text(meta).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+                        .multilineTextAlignment(.center).lineLimit(2)
+                }
+            }
+            actions
+        }
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+        .padding(.horizontal, LyrenneTokens.gutter)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A round icon button for the collection actions: Shuffle, Download, more
+struct RoundIconButton: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.lyOnSurface)
+                .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                .background(Color.lyContainer.opacity(0.7), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The art-tint gradient behind a collection's header: the cover's hue at the top, fading into the
+/// page over 360 below the bar, and moving up with the header as it scrolls away
+struct CollectionBackdrop: View {
+    let tint: Color
+    /// The header's top, relative to where it rests; negative once scrolled
+    let offset: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.lyBackground
+            LinearGradient(colors: [tint, tint.opacity(0.55), Color.lyBackground], startPoint: .top, endPoint: .bottom)
+                .frame(height: 360 + 100) // 100: about the status and navigation bars above the header
+                .offset(y: min(0, offset))
+                .id(tint)
+                .transition(.opacity)
+        }
+        .animation(LyrenneTokens.tintFade, value: tint)
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// A pushed page's top bar: see-through over the header, then the title on the surface once
+    /// the header has scrolled away
+    func collectionBar(title: String, collapsed: Bool) -> some View {
+        navigationTitle(collapsed ? title : "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.lySurface, for: .navigationBar)
+            .toolbarBackground(collapsed ? .visible : .hidden, for: .navigationBar)
     }
 }
 
 struct ArtistView: View {
     let artist: Playlist
     @Environment(Player.self) private var player
+    @Environment(Palettes.self) private var palettes
     @State private var page: ArtistPage?
     @State private var failed = false
+    @State private var headerY: CGFloat = 0
 
     var body: some View {
+        let art = page?.thumbnail ?? artist.thumbnail
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: LyrenneTokens.sectionGap) {
                 header
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("collection")).minY } action: { headerY = $0 }
                 ForEach(Array((page?.shelves ?? []).enumerated()), id: \.offset) { ShelfView(shelf: $0.element) }
             }
-            .padding(.vertical)
+            .padding(.bottom, 24)
         }
-        .navigationTitle(page?.title ?? artist.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .coordinateSpace(.named("collection"))
+        .scrollIndicators(.hidden)
+        .background { CollectionBackdrop(tint: palettes.palette(for: art).header, offset: headerY) }
+        .collectionBar(title: page?.title ?? artist.title, collapsed: headerY < -300)
+        .task(id: art) { await palettes.load(art) }
         .overlay {
             if page == nil { if failed { ContentUnavailableView("Couldn't load \(artist.title)", systemImage: "wifi.exclamationmark") } else { ProgressView() } }
         }
@@ -245,23 +356,15 @@ struct ArtistView: View {
     private var header: some View {
         // Top songs is the first shelf; Play starts them and autoplay carries on from there
         let top = page?.shelves.first?.items.compactMap(\.song) ?? []
-        return VStack(spacing: 14) {
-            Cover(url: sized(page?.thumbnail ?? artist.thumbnail, 600), icon: "person.fill")
-                .frame(width: 180, height: 180)
-                .clipShape(Circle())
-                .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
-            Text(page?.title ?? artist.title).font(.title2.bold()).multilineTextAlignment(.center)
-            HStack {
-                Button { player.play(top, at: 0) } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
-                Button { player.play(top.shuffled(), at: 0) } label: { Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
+        return CollectionHeader(art: page?.thumbnail ?? artist.thumbnail, round: true, icon: "person.fill",
+                                title: page?.title ?? artist.title, meta: top.isEmpty ? "" : "Artist") {
+            HStack(spacing: 20) {
+                PlayButton(playing: false, size: 56) { player.play(top, at: 0) }
+                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(top.shuffled(), at: 0) }
             }
-            .controlSize(.large)
             .disabled(top.isEmpty)
-            .padding(.horizontal)
+            .opacity(top.isEmpty ? 0.5 : 1)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 #endif

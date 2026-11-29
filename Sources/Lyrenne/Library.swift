@@ -192,94 +192,227 @@ final class LibraryStore {
     }
 }
 
-/// Sidebar pages that aren't a playlist or an item
-enum Screen: Hashable { case downloads }
+/// Browsing pages that aren't a playlist or an item
+enum Screen: Hashable { case downloads, together }
 
-struct LibraryView: View {
+extension View {
+    /// Google's sign-in in a sheet; the session takes the cookie it ends with
+    func signInSheet(isPresented: Binding<Bool>) -> some View { modifier(SignInSheet(isPresented: isPresented)) }
+}
+
+private struct SignInSheet: ViewModifier {
+    @Binding var isPresented: Bool
     @Environment(Session.self) private var session
-    @Environment(LibraryStore.self) private var library
-    @Environment(DownloadStore.self) private var downloads
 
-    private func row(_ p: Playlist, icon: String) -> some View {
-        HStack(spacing: 12) {
-            AsyncImage(url: p.thumbnail) { $0.resizable().scaledToFill() } placeholder: {
-                Image(systemName: icon)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.secondary.opacity(0.2))
-            }
-            .frame(width: 56, height: 56)
-            .foregroundStyle(Color.gold)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(p.title).lineLimit(1)
-                Text(p.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            }
-        }
-    }
-    @State private var showLogin = false
-    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
-    @State private var naming = false
-    @State private var newName = ""
-
-    var body: some View {
-        Group {
-            // Downloads first, signed in or not: they're what plays offline
-            List {
-                NavigationLink(value: Screen.downloads) {
-                    row(Playlist(id: "downloads", title: "Downloads", subtitle: "\(downloads.songs.count) songs on this iPad", thumbnail: nil),
-                        icon: "arrow.down.circle.fill")
-                }
-                if session.signedIn {
-                    ForEach(library.playlists) { p in
-                        NavigationLink(value: p) { row(p, icon: p.id == Playlist.likedSongs.id ? "heart.fill" : "music.note.list") }
-                    }
-                } else {
-                    ContentUnavailableView {
-                        Label("Your library", systemImage: "person.crop.circle")
-                    } description: {
-                        Text(session.message ?? "Sign in with your Google account to see your playlists and liked songs.")
-                    } actions: {
-                        Button("Sign in") { showLogin = true } // the full "…to YouTube Music" was cut short in the sidebar
-                            .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(Color.onGold)
-                    }
-                    .listRowSeparator(.hidden)
-                }
-            }
-            .listStyle(.plain)
-            .overlay { if session.signedIn && library.loading && library.playlists.isEmpty { ProgressView() } }
-            .refreshable { if session.signedIn { await library.load() } }
-            .toolbar {
-                if session.signedIn {
-                    Button("New playlist", systemImage: "plus") { naming = true }
-                    Menu("Account", systemImage: "person.crop.circle") {
-                        // Off until switched on: it writes to the account's YouTube history
-                        Toggle(isOn: $reportPlays) {
-                            Text("Count plays on YouTube")
-                            Text("Songs you finish here join your YouTube Music history")
-                        }
-                        Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { session.signOut() }
-                    }
-                }
-            }
-            .newPlaylistAlert(isPresented: $naming, name: $newName) { await library.create($0, with: nil) }
-        }
-        .sheet(isPresented: $showLogin) {
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
             NavigationStack {
                 LoginWebView { cookie in
                     Task { @MainActor in
-                        showLogin = false
+                        isPresented = false
                         await session.signIn(cookie: cookie)
                     }
                 }
                 .ignoresSafeArea(edges: .bottom)
                 .navigationTitle("Sign in").navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("Cancel") { showLogin = false } }
+                .toolbar { Button("Cancel") { isPresented = false } }
             }
         }
     }
+}
 
+/// The account avatar (32, round): counting plays on YouTube, and signing out
+struct AccountMenu: View {
+    @Environment(Session.self) private var session
+    @AppStorage(PlayReporter.settingKey) private var reportPlays = false
+
+    var body: some View {
+        Menu {
+            // Off until switched on: it writes to the account's YouTube history
+            Toggle(isOn: $reportPlays) {
+                Text("Count plays on YouTube")
+                Text("Songs you finish here join your YouTube Music history")
+            }
+            Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { session.signOut() }
+        } label: {
+            Image(systemName: "person.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.onGold)
+                .frame(width: 32, height: 32)
+                .background(Color.bronze, in: .circle)
+                .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Account")
+    }
+}
+
+struct LibraryView: View {
+    enum Part: String { case liked = "Liked", playlists = "Playlists", downloads = "Downloads" }
+
+    @Environment(Session.self) private var session
+    @Environment(LibraryStore.self) private var library
+    @Environment(DownloadStore.self) private var downloads
+    @Environment(Player.self) private var player
+    @Environment(Nav.self) private var nav
+    @State private var section = Part.playlists
+    @State private var showLogin = false
+    @State private var naming = false
+    @State private var newName = ""
+
+    var body: some View {
+        // Downloads stay reachable signed in or not: they're what plays offline
+        let shown = session.signedIn ? section : .downloads
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if !session.signedIn { hero }
+            pills(shown)
+            switch shown {
+            case .liked: liked
+            case .playlists: playlists
+            case .downloads: DownloadsView()
+            }
+        }
+        .background(Color.lyBackground)
+        .newPlaylistAlert(isPresented: $naming, name: $newName) { await library.create($0, with: nil) }
+        .signInSheet(isPresented: $showLogin)
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Library").lyrenneType(.headline).foregroundStyle(Color.lyOnSurface)
+            Spacer()
+            if session.signedIn {
+                Button { naming = true } label: {
+                    Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.gold)
+                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                }
+                .accessibilityLabel("New playlist")
+                AccountMenu()
+            }
+        }
+        .padding(.horizontal, LyrenneTokens.gutter)
+        .padding(.top, 16)
+    }
+
+    /// Signed out: what signing in brings, on a bronze-tinted card
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: "music.note.house.fill").font(.system(size: 28)).foregroundStyle(Color.gold)
+            Text("Your library lives here").lyrenneType(.section).foregroundStyle(Color.lyOnSurface)
+            Text(session.message ?? "Sign in with your Google account to bring your liked songs and playlists, and to save mixes to YouTube Music.")
+                .lyrenneType(.body).foregroundStyle(Color.lyOnSurface.opacity(0.75))
+            Button { showLogin = true } label: {
+                Text("Sign in").lyrenneType(.titleM).foregroundStyle(Color.onGold)
+                    .padding(.horizontal, 24).frame(height: LyrenneTokens.touch)
+                    .background(Color.gold, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ArtPalette.bronze.lyricsCard, in: .rect(cornerRadius: LyrenneTokens.radiusSheet))
+        .padding(.horizontal, LyrenneTokens.gutter)
+        .padding(.vertical, 8)
+    }
+
+    private func pills(_ shown: Part) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                if session.signedIn {
+                    Pill(title: "Liked", icon: "heart.fill", selected: shown == .liked) { section = .liked }
+                    Pill(title: "Playlists", selected: shown == .playlists) { section = .playlists }
+                }
+                Pill(title: "Downloads", icon: "arrow.down.circle.fill", selected: shown == .downloads) { section = .downloads }
+                Menu {
+                    Button("Listen Together", systemImage: "person.2.fill") { nav.path.append(Screen.together) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("More").lyrenneType(.label)
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                    }
+                    .padding(.horizontal, 16).frame(height: 36)
+                    .foregroundStyle(Color.lyOnSurface)
+                    .background(Color.lyContainer, in: .capsule)
+                    .padding(.vertical, 6)
+                }
+            }
+            .padding(.horizontal, LyrenneTokens.gutter)
+        }
+        .scrollIndicators(.hidden)
+        .animation(.snappy, value: shown)
+    }
+
+    private var liked: some View {
+        let songs = library.songs[Playlist.likedSongs.id] ?? []
+        return List {
+            if !songs.isEmpty {
+                HStack(spacing: 16) {
+                    PlayButton(playing: false, size: 48) { player.play(songs, at: 0) }
+                    RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(songs.shuffled(), at: 0) }
+                    Text("\(songs.count) songs").lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+                }
+                .padding(.vertical, 4)
+                .libraryRow()
+            }
+            ForEach(Array(songs.enumerated()), id: \.offset) { i, song in
+                Button { player.play(songs, at: i) } label: { SongRow(song: song) }
+                    .buttonStyle(.plain)
+                    .songActions(song)
+                    .swipeActions {
+                        Button("Remove like", systemImage: "heart.slash", role: .destructive) {
+                            Task { await library.remove(song, from: .likedSongs) }
+                        }
+                    }
+                    .libraryRow()
+            }
+            Credit().libraryRow()
+        }
+        .libraryList()
+        .overlay {
+            if library.songs[Playlist.likedSongs.id] == nil { ProgressView() }
+            else if songs.isEmpty { ContentUnavailableView("No liked songs yet", systemImage: "heart") }
+        }
+        .refreshable { await library.load() }
+    }
+
+    private var playlists: some View {
+        List {
+            ForEach(library.playlists.filter { $0.id != Playlist.likedSongs.id }) { p in
+                NavigationLink(value: p) { ItemRow(item: .playlist(p)) }
+                    .libraryRow()
+            }
+            Credit().libraryRow()
+        }
+        .libraryList()
+        .overlay { if library.loading && library.playlists.isEmpty { ProgressView() } }
+        .refreshable { await library.load() }
+    }
+}
+
+/// The credit, at the foot of Library
+struct Credit: View {
+    var body: some View {
+        Link("Made by Andrei with love <3", destination: URL(string: "https://github.com/Doctordefector")!)
+            .lyrenneType(.label).foregroundStyle(Color.lyOnSurfaceVariant.opacity(0.7))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+    }
 }
 
 extension View {
+    /// A list row on the page's own background, inset by the gutter, without separators
+    func libraryRow() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: LyrenneTokens.gutter, bottom: 0, trailing: LyrenneTokens.gutter))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+
+    func libraryList() -> some View {
+        listStyle(.plain).scrollContentBackground(.hidden).background(Color.lyBackground)
+    }
+
     /// Asks for a playlist's name, then hands it to [create]
     func newPlaylistAlert(isPresented: Binding<Bool>, name: Binding<String>, create: @escaping (String) async -> Void) -> some View {
         alert("New playlist", isPresented: isPresented) {
@@ -294,28 +427,38 @@ extension View {
     }
 }
 
+/// An album or playlist: the art-tint header, then its songs (numbered on an album)
 struct PlaylistView: View {
     let playlist: Playlist
+    var numbered = false
     @Environment(Player.self) private var player
     @Environment(DownloadStore.self) private var downloads
     @Environment(LibraryStore.self) private var library
+    @Environment(Palettes.self) private var palettes
     @Environment(\.dismiss) private var dismiss
     /// The pages so far, while a first load is still arriving
     @State private var partial: [Song] = []
     @State private var loading = true
     @State private var confirmDelete = false
+    @State private var headerY: CGFloat = 0
 
     /// The whole playlist once loaded (kept in the library, so edits show here), else the pages so far
     private var songs: [Song] { library.songs[playlist.id] ?? partial }
     /// In the library: removing songs and deleting it are offered. Albums and playlists opened
     /// from Home or search aren't.
     private var inLibrary: Bool { library.playlists.contains { $0.id == playlist.id } }
+    /// The cover, or the first song's for playlists listed without one (Liked songs)
+    private var art: URL? { playlist.thumbnail ?? songs.first?.thumbnail }
 
     var body: some View {
         List {
-            header.listRowSeparator(.hidden)
+            header
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("collection")).minY } action: { headerY = $0 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             ForEach(Array(songs.enumerated()), id: \.offset) { i, song in
-                Button { player.play(songs, at: i) } label: { SongRow(song: song) }
+                Button { player.play(songs, at: i) } label: { SongRow(song: song, number: numbered ? i + 1 : nil) }
                     .buttonStyle(.plain)
                     .songActions(song)
                     .swipeActions {
@@ -326,18 +469,19 @@ struct PlaylistView: View {
                             }
                         }
                     }
+                    .libraryRow()
             }
         }
         .listStyle(.plain)
-        .overlay { if loading && songs.isEmpty { ProgressView() } else if !loading && songs.isEmpty { ContentUnavailableView("Empty playlist", systemImage: "music.note.list") } }
-        .navigationTitle(playlist.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button("Download all", systemImage: "arrow.down.circle") { downloads.download(songs) }.disabled(songs.isEmpty)
-            if inLibrary && playlist.id != Playlist.likedSongs.id {
-                Button("Delete playlist", systemImage: "trash") { confirmDelete = true }
-            }
+        .scrollContentBackground(.hidden)
+        .coordinateSpace(.named("collection"))
+        .background { CollectionBackdrop(tint: palettes.palette(for: art).header, offset: headerY) }
+        .overlay {
+            if loading && songs.isEmpty { ProgressView().padding(.top, 320) }
+            else if !loading && songs.isEmpty { ContentUnavailableView("Empty playlist", systemImage: "music.note.list").padding(.top, 320) }
         }
+        .collectionBar(title: playlist.title, collapsed: headerY < -300)
+        .task(id: art) { await palettes.load(art) }
         .confirmationDialog("Delete \(playlist.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete playlist", role: .destructive) { Task { if await library.delete(playlist) { dismiss() } } }
         } message: {
@@ -362,32 +506,38 @@ struct PlaylistView: View {
         }
     }
 
-    /// Cover, title, and Play / Shuffle where the thumb reaches them
+    /// Artist, song count and length, under the title
+    private var meta: String {
+        var parts: [String] = []
+        if !playlist.subtitle.isEmpty && playlist.subtitle != "Playlist" { parts.append(playlist.subtitle) }
+        if !loading || !songs.isEmpty { parts.append("\(songs.count) songs") }
+        if !loading, let length = totalLength(songs) { parts.append(length) }
+        return parts.joined(separator: " · ")
+    }
+
     private var header: some View {
-        VStack(spacing: 14) {
-            AsyncImage(url: playlist.thumbnail) { $0.resizable().scaledToFill() } placeholder: {
-                Image(systemName: playlist.id == Playlist.likedSongs.id ? "heart.fill" : "music.note.list")
-                    .font(.system(size: 56)).foregroundStyle(Color.gold)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.gold.opacity(0.12))
+        CollectionHeader(art: art, icon: playlist.id == Playlist.likedSongs.id ? "heart.fill" : "music.note.list",
+                         title: playlist.title, meta: meta) {
+            HStack(spacing: 20) {
+                PlayButton(playing: false, size: 56) { player.play(songs, at: 0) }
+                    .disabled(songs.isEmpty)
+                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(songs.shuffled(), at: 0) }
+                    .disabled(songs.isEmpty)
+                RoundIconButton(icon: "arrow.down.circle", label: "Download all") { downloads.download(songs) }
+                    .disabled(songs.isEmpty)
+                if inLibrary && playlist.id != Playlist.likedSongs.id {
+                    Menu {
+                        Button("Delete playlist", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Color.lyOnSurface)
+                            .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                            .background(Color.lyContainer.opacity(0.7), in: .circle)
+                    }
+                    .accessibilityLabel("More")
+                }
             }
-            .frame(width: 180, height: 180)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
-            VStack(spacing: 2) {
-                Text(playlist.title).font(.title3.bold()).multilineTextAlignment(.center)
-                Text(loading ? playlist.subtitle : "\(songs.count) songs").font(.subheadline).foregroundStyle(.secondary)
-            }
-            HStack {
-                Button { player.play(songs, at: 0) } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
-                Button { player.play(songs.shuffled(), at: 0) } label: { Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-            }
-            .controlSize(.large)
-            .disabled(songs.isEmpty)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
     }
 }
 #endif

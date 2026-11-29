@@ -120,8 +120,8 @@ struct TogetherView: View {
                     Button { room.join(code: code, name: name, player: player) } label: {
                         Label("Join room", systemImage: "person.2.fill").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .foregroundStyle(canJoin ? Color.onGold : .secondary)
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    .foregroundStyle(canJoin ? Color.onGold : Color.lyOnSurfaceVariant)
                     .disabled(!canJoin)
                     .listRowBackground(Color.clear)
                     if let m = room.message {
@@ -150,7 +150,9 @@ struct TogetherView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listRowBackground(Color.lyContainer)
         .scrollContentBackground(.hidden)
+        .background(Color.lyBackground)
         .animation(.default, value: room.status)
     }
 }
