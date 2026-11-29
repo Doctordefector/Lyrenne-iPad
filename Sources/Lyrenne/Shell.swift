@@ -2,6 +2,7 @@
 // the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
+import UIKit
 import LyrenneCore
 
 /// The navigation shell. Regular width (an iPad full screen or most splits): a 72 point rail, the
@@ -62,6 +63,16 @@ struct ContentView: View {
             }
         }
         .task(id: player.current?.thumbnail) { await palettes.load(player.current?.thumbnail) }
+        .task {
+            // LYRENNE_LANDSCAPE=1: turn to landscape (CI screenshots)
+            guard ProcessInfo.processInfo.environment["LYRENNE_LANDSCAPE"] != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { error in
+                    print("landscape refused: \(error.localizedDescription)")
+                }
+            }
+        }
         .task {
             // LYRENNE_LYRICS=1: open full-screen lyrics once the demo song is up (CI screenshots)
             guard ProcessInfo.processInfo.environment["LYRENNE_LYRICS"] != nil else { return }

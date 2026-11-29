@@ -152,6 +152,24 @@ jobs:
           sleep 20
           xcrun simctl io "$ipad" screenshot shots/5-mix.png
           xcrun simctl spawn "$ipad" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
+          # Landscape, as the iPad is mostly held: the app asks to turn (LYRENNE_LANDSCAPE), and the
+          # Simulator window is turned too in case the request is refused
+          open -a Simulator || true
+          sleep 5
+          osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 124 using command down' || true
+          shot() { # name, seconds, then VAR=value pairs for the launch
+            local name=$1 wait=$2; shift 2
+            xcrun simctl terminate "$ipad" com.lyrenne.ipad || true
+            env SIMCTL_CHILD_LYRENNE_LANDSCAPE=1 "$@" xcrun simctl launch "$ipad" com.lyrenne.ipad
+            sleep "$wait"
+            xcrun simctl io "$ipad" screenshot "shots/$name.png"
+          }
+          shot 7-landscape-offline 6 SIMCTL_CHILD_LYRENNE_TAB=Downloads SIMCTL_CHILD_LYRENNE_DEMO=downloads
+          shot 7-landscape-home 10 SIMCTL_CHILD_LYRENNE_TAB=Home
+          shot 7-landscape-playing 40 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky"
+          shot 7-landscape-lyrics 40 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky" SIMCTL_CHILD_LYRENNE_LYRICS=1
+          shot 7-landscape-library 8 SIMCTL_CHILD_LYRENNE_TAB=Library
+          xcrun simctl spawn "$ipad" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
       - name: Crash logs, if any
         if: always()
         run: ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i lyrenne && cat ~/Library/Logs/DiagnosticReports/*Lyrenne* | head -80 || true
