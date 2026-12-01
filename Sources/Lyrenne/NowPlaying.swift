@@ -356,49 +356,107 @@ struct Transport: View {
     }
 }
 
-/// Four live lines on the art-tinted card, the sung one full white; a tap opens full-screen
-/// lyrics. Plain lyrics show their first lines; no lyrics at all, no card.
+/// The lyrics on the art-tinted card, as a list of their own: scroll it, tap a line to play from
+/// there, and it follows the song again 4 s after the last touch. Only the header opens
+/// full-screen lyrics, so a tap meant for a line never leaves the player. Plain lyrics just
+/// scroll; no lyrics at all, no card.
 struct LyricsCard: View {
     let palette: ArtPalette
     let open: () -> Void
     @Environment(Player.self) private var player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var follow = true
+    @State private var touchedAt = Date.distantPast
+
+    /// About five lines, the sung one a third of the way down: enough to read ahead, short enough to scroll past
+    private static let height: CGFloat = 240
+    private static let third = UnitPoint(x: 0.5, y: 1.0 / 3)
 
     var body: some View {
         let now = lyricsNow(player)
         if !now.lines.isEmpty {
-            let start = min(now.active ?? 0, max(now.lines.count - 4, 0))
-            let window = Array(now.lines.enumerated()).dropFirst(start).prefix(4)
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Button(action: open) {
                     HStack {
                         Text("Lyrics").lyrenneType(.label).foregroundStyle(Color.lyOnSurface.opacity(0.7))
                         Spacer()
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.lyOnSurface.opacity(0.7))
                     }
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(window), id: \.offset) { i, line in
-                            Text(line.text.isEmpty ? "♪" : line.text)
-                                .lyrenneType(.lyricsCard)
-                                .foregroundStyle(Color.lyOnSurface.opacity(!now.synced || i == now.active ? 1 : 0.5))
-                                .lineLimit(2)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                                                        removal: .move(edge: .top).combined(with: .opacity)))
-                        }
-                    }
-                    .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: start)
-                    .animation(.easeOut(duration: 0.3), value: now.active)
+                    .frame(minHeight: 32)
+                    .contentShape(.rect)
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.lyricsCard, in: .rect(cornerRadius: LyrenneTokens.radiusSheet))
-                .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSheet))
-                .animation(LyrenneTokens.tintFade, value: palette)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Lyrics")
+                .accessibilityHint("Opens full-screen lyrics")
+                lines(now)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens full-screen lyrics")
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.lyricsCard, in: .rect(cornerRadius: LyrenneTokens.radiusSheet))
+            .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSheet))
+            .animation(LyrenneTokens.tintFade, value: palette)
+        }
+    }
+
+    private func lines(_ now: (lines: [LyricLine], synced: Bool, active: Int?)) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(now.lines.enumerated()), id: \.offset) { i, line in
+                        Text(line.text.isEmpty ? "♪" : line.text)
+                            .lyrenneType(.lyricsCard)
+                            .foregroundStyle(Color.lyOnSurface.opacity(opacity(i, now)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(i)
+                            .contentShape(.rect)
+                            .onTapGesture {
+                                guard now.synced else { return }
+                                player.seek(max(line.time - player.lyricsOffset, 0))
+                                follow = true
+                            }
+                            .accessibilityAddTraits(now.synced ? .isButton : [])
+                            .accessibilityHint(now.synced ? "Plays from this line" : "")
+                    }
+                }
+                .animation(.easeOut(duration: 0.3), value: now.active)
+                .padding(.top, now.synced ? Self.height / 3 : 8)
+                .padding(.bottom, now.synced ? Self.height * 2 / 3 : 20)
+            }
+            .frame(height: Self.height)
+            .scrollIndicators(.hidden)
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in
+                guard now.synced else { return }
+                follow = false
+                touchedAt = Date()
+            })
+            // Lines fade at the card's edges instead of being cut off
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                         .init(color: .black, location: 0.85), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .onAppear { if let i = now.active { proxy.scrollTo(i, anchor: Self.third) } }
+            .onChange(of: now.active) { _, i in if follow, let i { scroll(proxy, to: i) } }
+            .onChange(of: follow) { _, on in if on, let i = lyricsNow(player).active { scroll(proxy, to: i) } }
+            // Back to following 4 s after the last touch
+            .task(id: touchedAt) {
+                guard !follow else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { follow = true }
+            }
+        }
+    }
+
+    private func opacity(_ i: Int, _ now: (lines: [LyricLine], synced: Bool, active: Int?)) -> Double {
+        guard now.synced else { return 0.85 }
+        return i == now.active ? 1 : 0.5
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, to i: Int) {
+        if reduceMotion {
+            proxy.scrollTo(i, anchor: Self.third)
+        } else {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { proxy.scrollTo(i, anchor: Self.third) }
         }
     }
 }
