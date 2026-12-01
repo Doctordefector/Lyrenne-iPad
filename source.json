@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.4.2",
+          "date": "2026-12-01T16:51:47Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **The lyrics card on the player scrolls.** Scroll through the whole song right on the player and tap a line to jump there. It goes back to following the song a few seconds after you let go. Tap the Lyrics header for full screen, like before.",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.4.2/Lyrenne-0.4.2.ipa",
+          "size": 1436847,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.4.1",
           "date": "2026-11-29T20:14:18Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Settings**: tap the gold lyre at the top of the sidebar (or the gear in Library in a narrow split). Your account (count plays on YouTube, sign out), autoplay, lyrics romanization, your Listen Together name, downloads and recent searches, and the app version all live there now\n- The placeholder \"L\" at the top of the sidebar is now the Lyrenne lyre\n- No more person icon on Home and Library: signing out moved into Settings",
