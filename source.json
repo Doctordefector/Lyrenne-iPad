@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.5.0",
+          "date": "2026-12-07T10:50:12Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Up next, Lyrics, Recent.** On Now Playing, the lyrics card and the Up next card are one card with three tabs. Edit opens the whole queue.\n- **A new mini player in narrow windows.** In Slide Over or a narrow split, the mini player is a card: cover, title and like, a gold seek bar you can drag, and previous, play, next plus one button you choose (lyrics, up next, shuffle or repeat; long press the card or Settings). Swipe it down to fold it to one line, tap to bring it back.\n- **Swipe songs in lists.** Swipe a song right to play it next, left to like it (signed in).\n- **Downloads badge.** The Library tab shows how many songs are still downloading.\n- **New buttons.** Buttons and pickers have a new look: gold for the main action, a dark capsule with a thin gold outline for the rest, and a sliding gold picker for choices like Mix's blend.",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.5.0/Lyrenne-0.5.0.ipa",
+          "size": 1511854,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.4.2",
           "date": "2026-12-01T16:51:47Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **The lyrics card on the player scrolls.** Scroll through the whole song right on the player and tap a line to jump there. It goes back to following the song a few seconds after you let go. Tap the Lyrics header for full screen, like before.",
