@@ -90,11 +90,7 @@ struct MixSheet: View {
     /// The one choice, every option in view
     private var blends: some View {
         @Bindable var store = store
-        return Picker("Blend", selection: $store.blend) {
-            ForEach(MixBlend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        return Segmented(options: MixBlend.allCases.map { ($0, $0.rawValue) }, selection: $store.blend)
     }
 
     @ViewBuilder private var content: some View {
@@ -170,21 +166,20 @@ struct MixSheet: View {
     private var actions: some View {
         HStack {
             if let mix = store.mix, !store.building {
-                Button("Another") { make() }.disabled(store.saving != nil)
-                Button(store.saved != nil ? "Saved" : "Save as playlist") { store.save(into: library) }
+                Button("Another", systemImage: "arrow.triangle.2.circlepath") { make() }.disabled(store.saving != nil)
+                Button(store.saved != nil ? "Saved" : "Save as playlist", systemImage: store.saved != nil ? "checkmark" : "text.badge.plus") { store.save(into: library) }
                     .disabled(!session.signedIn || store.saved != nil || store.saving != nil)
                 Spacer()
-                Button { play(mix, at: 0) } label: { Label("Play", systemImage: "play.fill").padding(.horizontal, 8) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
+                Button("Play", systemImage: "play.fill") { play(mix, at: 0) }
+                    .buttonStyle(.lyPrimary)
             } else {
                 Spacer()
-                Button { make() } label: { Label("Make a mix", systemImage: "sparkles").padding(.horizontal, 8) }
-                    .buttonStyle(.borderedProminent).foregroundStyle(Color.onGold)
+                Button("Make a mix", systemImage: "sparkles") { make() }
+                    .buttonStyle(.lyPrimary)
                     .disabled(store.building)
             }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.lySecondary)
     }
 
     private func make() { store.make(liked: library.songs[Playlist.likedSongs.id]) }

@@ -319,10 +319,11 @@ struct LyricsTiming: View {
                     Button("0.5 s") { player.setLyricsOffset(offset - 0.5) }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.lySecondaryCompact)
             Text("Lyrics behind the singer? Show them earlier.")
                 .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant).multilineTextAlignment(.center)
-            Button("Reset") { player.setLyricsOffset(0) }.disabled(offset == 0)
+            Button("Reset", systemImage: "arrow.uturn.backward") { player.setLyricsOffset(0) }.disabled(offset == 0)
+                .buttonStyle(.lySecondaryCompact)
         }
         .tint(.gold)
     }

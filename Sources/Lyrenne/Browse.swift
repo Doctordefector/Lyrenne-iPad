@@ -82,7 +82,8 @@ struct HomeView: View {
                 ContentUnavailableView {
                     Label("Couldn't load Home", systemImage: "wifi.exclamationmark")
                 } actions: {
-                    Button("Try again") { Task { await feed.load() } }
+                    Button("Try again", systemImage: "arrow.clockwise") { Task { await feed.load() } }
+                        .buttonStyle(.lySecondary)
                 }
             }
         }
@@ -102,9 +103,8 @@ struct HomeView: View {
             Spacer(minLength: 12)
             // Signed in, the account lives in Settings (the lyre); signed out, a way in
             if !session.signedIn {
-                Button("Sign in") { showLogin = true }
-                    .lyrenneType(.titleM).foregroundStyle(Color.gold)
-                    .frame(minHeight: LyrenneTokens.touch)
+                Button("Sign in", systemImage: "person.crop.circle") { showLogin = true }
+                    .buttonStyle(.lySecondary)
             }
         }
         .padding(.horizontal, LyrenneTokens.gutter)
@@ -279,9 +279,10 @@ struct RoundIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.lyOnSurface)
+                .foregroundStyle(Color.gold)
                 .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                .background(Color.lyContainer.opacity(0.7), in: .circle)
+                .background(Color.lyContainerHigh, in: .circle)
+                .overlay(Circle().strokeBorder(Color.gold.opacity(0.32), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

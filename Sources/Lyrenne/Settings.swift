@@ -48,10 +48,7 @@ struct SettingsSheet: View {
                 }
 
                 Section {
-                    Picker("Player card button", selection: $cardSlot) {
-                        ForEach(CardSlot.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
+                    Segmented(options: CardSlot.allCases.map { ($0.rawValue, $0.label) }, selection: $cardSlot)
                 } header: { header("Player card") } footer: {
                     Text("The fourth button on the player above the tabs in a narrow window. Long press the card to change it there too.")
                 }

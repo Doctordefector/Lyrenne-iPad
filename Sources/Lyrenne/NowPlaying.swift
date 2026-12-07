@@ -519,8 +519,7 @@ struct PlayError: View {
                 Button("Try again", systemImage: "arrow.clockwise") { player.start(player.index) }
                 Button("Skip", systemImage: "forward.end") { player.next() }
             }
-            .buttonStyle(.bordered)
-            .tint(.gold)
+            .buttonStyle(.lySecondaryCompact)
             DisclosureGroup("Details") {
                 Text(details).font(.caption2.monospaced()).foregroundStyle(Color.lyOnSurfaceVariant)
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

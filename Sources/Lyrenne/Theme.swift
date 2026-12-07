@@ -187,6 +187,87 @@ extension View {
     }
 }
 
+/// Lyrenne's buttons: capsules, flat, the brand doing the work instead of system grey.
+/// - primary: gold, a soft gold-to-bronze wash top to bottom, dark text. One per screen
+/// - secondary: a dark capsule with a thin gold hairline, light text, gold icon
+/// Both shrink a touch while pressed and fade when disabled. [compact] is the 36 point size for
+/// rows of small actions (lyrics timing, error retries).
+struct LyrenneButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary }
+    var kind: Kind
+    var compact = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(GoldIconLabel(goldIcon: kind == .secondary))
+            .lyrenneType(compact ? .label : .titleM)
+            .foregroundStyle(kind == .primary ? Color.onGold : Color.lyOnSurface)
+            .padding(.horizontal, compact ? 14 : 22)
+            .frame(minHeight: compact ? 36 : 48)
+            .background {
+                if kind == .primary {
+                    Capsule().fill(LinearGradient(colors: [Color.gold, Color(hex: 0xD2A867)], startPoint: .top, endPoint: .bottom))
+                } else {
+                    Capsule().fill(Color.lyContainerHigh)
+                        .overlay(Capsule().strokeBorder(Color.gold.opacity(0.32), lineWidth: 1))
+                }
+            }
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .brightness(configuration.isPressed ? -0.04 : 0)
+            .opacity(enabled ? 1 : 0.45)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// Icon and title side by side, the icon gold on secondary buttons
+private struct GoldIconLabel: LabelStyle {
+    let goldIcon: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.foregroundStyle(goldIcon ? Color.gold : Color.onGold)
+            configuration.title
+        }
+    }
+}
+
+extension ButtonStyle where Self == LyrenneButtonStyle {
+    static var lyPrimary: LyrenneButtonStyle { LyrenneButtonStyle(kind: .primary) }
+    static var lySecondary: LyrenneButtonStyle { LyrenneButtonStyle(kind: .secondary) }
+    static var lySecondaryCompact: LyrenneButtonStyle { LyrenneButtonStyle(kind: .secondary, compact: true) }
+}
+
+/// Two to four choices side by side, in place of the system's grey segmented picker: an outlined
+/// capsule track, the picked choice a gold capsule that slides to the one tapped.
+struct Segmented<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    @Namespace private var thumb
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.0) { value, title in
+                let on = value == selection
+                Button { withAnimation(.snappy(duration: 0.28)) { selection = value } } label: {
+                    Text(title).lyrenneType(.label).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(on ? Color.onGold : Color.lyOnSurfaceVariant)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background {
+                            if on { Capsule().fill(Color.gold).matchedGeometryEffect(id: "thumb", in: thumb) }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Color.lyContainer, in: .capsule)
+        .overlay(Capsule().strokeBorder(Color.lyOutlineVariant, lineWidth: 1))
+    }
+}
+
 /// A rounded pill: mood chips, filters, recent searches, Library's sections
 struct Pill: View {
     let title: String
