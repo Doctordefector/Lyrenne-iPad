@@ -92,11 +92,14 @@ struct DownloadsView: View {
 
 extension View {
     /// The long-press menu every song row shares
-    func songActions(_ song: Song) -> some View { modifier(SongActions(song: song)) }
+    /// The song's long-press menu, and in a list two swipes: right plays it next, left likes it
+    /// (signed in). [swipes] off where a row's swipe already means something else (the queue).
+    func songActions(_ song: Song, swipes: Bool = true) -> some View { modifier(SongActions(song: song, swipes: swipes)) }
 }
 
 private struct SongActions: ViewModifier {
     let song: Song
+    var swipes = true
     @Environment(Player.self) private var player
     @Environment(DownloadStore.self) private var downloads
     @Environment(Session.self) private var session
@@ -105,8 +108,27 @@ private struct SongActions: ViewModifier {
     @State private var naming = false
     @State private var newName = ""
 
+    @ViewBuilder private func swipeable(_ content: Content) -> some View {
+        if swipes {
+            content
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(song) }
+                        .tint(Color.bronze)
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    if session.signedIn {
+                        let liked = library.liked.contains(song.id)
+                        Button(liked ? "Remove like" : "Like", systemImage: liked ? "heart.slash" : "heart") { Task { await library.toggleLike(song) } }
+                            .tint(Color.lyPrimaryContainer)
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
     func body(content: Content) -> some View {
-        content.contextMenu {
+        swipeable(content).contextMenu {
             Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(song) }
             Button("Add to queue", systemImage: "text.badge.plus") { player.enqueue(song) }
             if let artist = song.artistPage { Button("Go to artist", systemImage: "music.mic") { nav.open(artist) } }

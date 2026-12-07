@@ -55,8 +55,7 @@ struct NowPlayingView: View {
                             titleRow(song)
                             if let e = player.error { PlayError(details: e) } else { SeekBar() }
                             Transport()
-                            LyricsCard(palette: palette) { openLyrics() }
-                            if showsUpNext { UpNextCard(showQueue: $showQueue) }
+                            PlayerTabsCard(palette: palette, showsUpNext: showsUpNext, openLyrics: openLyrics, showQueue: $showQueue)
                         }
                         .padding(.horizontal, 28)
                         .padding(.bottom, 32)
@@ -461,46 +460,6 @@ struct LyricsCard: View {
     }
 }
 
-/// The next three songs as compact rows; "Queue" opens the whole queue
-struct UpNextCard: View {
-    @Binding var showQueue: Bool
-    @Environment(Player.self) private var player
-
-    var body: some View {
-        let upcoming = Array(Array(player.queue.enumerated()).dropFirst(player.index + 1).prefix(3))
-        if !upcoming.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Up next").lyrenneType(.label).foregroundStyle(Color.lyOnSurface.opacity(0.7))
-                    Spacer()
-                    Button("Queue") { showQueue = true }
-                        .lyrenneType(.titleM).foregroundStyle(Color.gold)
-                        .frame(minHeight: 36)
-                }
-                ForEach(upcoming, id: \.offset) { i, song in
-                    Button { player.start(i) } label: {
-                        HStack(spacing: 12) {
-                            Cover(url: song.thumbnail).frame(width: 40, height: 40)
-                                .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSmall))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(song.title).lyrenneType(.titleM).foregroundStyle(Color.lyOnSurface).lineLimit(1)
-                                Text(song.artist).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurface.opacity(0.6)).lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .frame(minHeight: 52)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .songActions(song)
-                }
-            }
-            .padding(16)
-            .background(Color.lyContainer.opacity(0.6), in: .rect(cornerRadius: LyrenneTokens.radiusSheet))
-        }
-    }
-}
-
 struct QueueView: View {
     @Environment(Player.self) private var player
 
@@ -516,7 +475,7 @@ struct QueueView: View {
             ForEach(Array(player.queue.enumerated()), id: \.offset) { i, song in
                 Button { player.start(i) } label: { SongRow(song: song) }
                     .buttonStyle(.plain)
-                    .songActions(song)
+                    .songActions(song, swipes: false) // its own swipe removes
                     .libraryRow()
             }
             .onDelete { set in

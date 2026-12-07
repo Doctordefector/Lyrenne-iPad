@@ -87,14 +87,14 @@ struct MixSheet: View {
         .onAppear { if offerReporting == nil { offerReporting = session.signedIn && !reportPlays } }
     }
 
-    /// The one choice, as pills
+    /// The one choice, every option in view
     private var blends: some View {
-        HStack(spacing: 8) {
-            ForEach(MixBlend.allCases, id: \.self) { blend in
-                Pill(title: blend.rawValue, selected: store.blend == blend) { store.blend = blend }
-            }
+        @Bindable var store = store
+        return Picker("Blend", selection: $store.blend) {
+            ForEach(MixBlend.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
-        .animation(.snappy, value: store.blend)
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     @ViewBuilder private var content: some View {

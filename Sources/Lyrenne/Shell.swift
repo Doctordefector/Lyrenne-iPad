@@ -45,7 +45,9 @@ struct ContentView: View {
                     browser
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             VStack(spacing: 8) {
-                                MiniDock(open: openPlayer)
+                                PlayerCard(open: openPlayer) {
+                                    withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.5, dampingFraction: 0.85)) { showLyrics = true }
+                                }
                                 BottomBar(tab: tab, select: select)
                             }
                         }
@@ -169,7 +171,7 @@ struct RootPage<Content: View>: View {
 }
 
 /// Home, Search and Library; Listen Together sits at the foot of the rail, and under Library's More
-private let primaryTabs = [("Home", "house"), ("Search", "magnifyingglass"), ("Library", "books.vertical")]
+let primaryTabs = [("Home", "house"), ("Search", "magnifyingglass"), ("Library", "books.vertical")]
 
 /// One destination: the icon filled in gold on a primaryContainer pill when selected, label under it
 private struct TabItem: View {
@@ -177,6 +179,7 @@ private struct TabItem: View {
     let icon: String
     let selected: Bool
     let action: () -> Void
+    @Environment(DownloadStore.self) private var downloads
 
     var body: some View {
         Button(action: action) {
@@ -187,6 +190,17 @@ private struct TabItem: View {
                     .foregroundStyle(selected ? Color.gold : Color.lyOnSurfaceVariant)
                     .frame(width: 56, height: 32)
                     .background(selected ? Color.lyPrimaryContainer : .clear, in: .capsule)
+                    .overlay(alignment: .topTrailing) {
+                        // Library carries how many songs are still downloading, known without opening it
+                        let left = name == "Library" ? downloads.pending.count + (downloads.current == nil ? 0 : 1) : 0
+                        if left > 0 {
+                            Text(left > 99 ? "99+" : "\(left)").font(.system(size: 11, weight: .bold)).monospacedDigit()
+                                .foregroundStyle(Color.onGold)
+                                .padding(.horizontal, 5).frame(minHeight: 16)
+                                .background(Color.gold, in: .capsule)
+                                .offset(x: 2, y: -2)
+                        }
+                    }
                 Text(name).lyrenneType(.label).lineLimit(1).minimumScaleFactor(0.8)
                     .foregroundStyle(selected ? Color.lyOnSurface : Color.lyOnSurfaceVariant)
             }
@@ -248,69 +262,6 @@ struct BottomBar: View {
     }
 }
 
-/// The floating mini player: art-tinted, art 44, title over artist, Play/Pause and Next, and a
-/// 2 point gold progress hairline along its bottom edge. Tap or swipe up opens Now Playing;
-/// swipe left or right skips.
-struct MiniDock: View {
-    let open: () -> Void
-    @Environment(Player.self) private var player
-    @Environment(Palettes.self) private var palettes
-
-    var body: some View {
-        if let song = player.current {
-            let palette = palettes.palette(for: song.thumbnail)
-            let fraction: CGFloat = player.duration > 0 ? CGFloat(min(max(player.time / player.duration, 0), 1)) : 0
-            HStack(spacing: 12) {
-                Cover(url: song.thumbnail)
-                    .frame(width: 44, height: 44)
-                    .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSmall))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(song.title).lyrenneType(.titleM).foregroundStyle(Color.lyOnSurface).lineLimit(1)
-                    Text(song.artist).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurface.opacity(0.6)).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                Button { player.toggle() } label: {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: LyrenneTokens.iconMini))
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                }
-                .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-                Button { player.next() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: LyrenneTokens.iconMini))
-                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                }
-                .accessibilityLabel("Next")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.lyOnSurface)
-            .padding(.leading, 10).padding(.trailing, 4)
-            .frame(height: LyrenneTokens.dockHeight)
-            .background(palette.dock)
-            .overlay(alignment: .bottomLeading) {
-                GeometryReader { g in
-                    Rectangle().fill(Color.gold).frame(width: g.size.width * fraction, height: 2)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                }
-            }
-            .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSheet))
-            .animation(LyrenneTokens.tintFade, value: palette)
-            .contentShape(.rect)
-            .onTapGesture(perform: open)
-            .gesture(DragGesture(minimumDistance: 20).onEnded { v in
-                let w = v.translation.width, h = v.translation.height
-                if abs(w) > abs(h) {
-                    if w < -50 { player.next() } else if w > 50 { player.previous() }
-                } else if h < -30 {
-                    open()
-                }
-            })
-            .padding(.horizontal, 8)
-            .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Open Now Playing", open)
-        }
-    }
-}
 /// The lyre of the app icon (Resources/AppIcon.png), as a shape: crossbar, arms, five strings and
 /// the sound box. Drawn on the icon's 1024 grid, cropped to the lyre (x 266 to 758, y 253 to 822).
 struct LyreMark: Shape {

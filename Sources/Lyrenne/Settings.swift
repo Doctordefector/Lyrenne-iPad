@@ -15,6 +15,7 @@ struct SettingsSheet: View {
     @AppStorage("lyricsRomanize") private var romanize = true
     @AppStorage("togetherName") private var togetherName = "iPad"
     @AppStorage("searchHistory") private var searchHistory = ""
+    @AppStorage("cardSlot") private var cardSlot = CardSlot.lyrics.rawValue
     @State private var showLogin = false
     @State private var confirmSignOut = false
 
@@ -44,6 +45,15 @@ struct SettingsSheet: View {
                     Toggle("Autoplay similar songs", isOn: $player.autoplay)
                 } header: { header("Playback") } footer: {
                     Text("When the queue runs out, songs like the last one keep playing.")
+                }
+
+                Section {
+                    Picker("Player card button", selection: $cardSlot) {
+                        ForEach(CardSlot.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: { header("Player card") } footer: {
+                    Text("The fourth button on the player above the tabs in a narrow window. Long press the card to change it there too.")
                 }
 
                 Section {
