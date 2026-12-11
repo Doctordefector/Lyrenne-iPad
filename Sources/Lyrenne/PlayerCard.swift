@@ -31,7 +31,7 @@ enum PlayerTab: String, CaseIterable {
 /// - Ticker (folded): one line, cover, title, play and an up chevron.
 ///
 /// Tap the card or swipe it up for Now Playing, sideways to skip, down to fold it. Tap the ticker
-/// to unfold it. Long press picks the fourth button.
+/// to unfold it, swipe it sideways to skip, down to close the song. Long press picks the fourth button.
 struct PlayerCard: View {
     let open: () -> Void
     let openLyrics: () -> Void
@@ -41,6 +41,7 @@ struct PlayerCard: View {
     @Environment(LibraryStore.self) private var library
     @AppStorage("cardSlot") private var slotName = CardSlot.lyrics.rawValue
     @State private var folded = false
+    @State private var pulled: CGFloat = 0
 
     var body: some View {
         if let song = player.current {
@@ -53,6 +54,8 @@ struct PlayerCard: View {
             .animation(LyrenneTokens.tintFade, value: palette)
             .animation(.snappy, value: folded)
             .padding(.horizontal, 8)
+            .offset(y: pulled)
+            .opacity(1 - Double(min(pulled / 100, 0.8)))
         }
     }
 
@@ -114,6 +117,7 @@ struct PlayerCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Open Now Playing", open)
         .accessibilityAction(named: "Fold the player") { folded = true }
+        .accessibilityAction(named: "Close the song", closeSong)
     }
 
     private func transport(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
@@ -169,9 +173,28 @@ struct PlayerCard: View {
         .frame(height: 44)
         .contentShape(.rect)
         .onTapGesture { folded = false }
-        .gesture(DragGesture(minimumDistance: 20).onEnded { v in if v.translation.height < -30 { open() } })
+        .gesture(DragGesture(minimumDistance: 20)
+            .onChanged { v in
+                // Follows the finger down, so closing the song is seen coming and can be taken back
+                pulled = v.translation.height > abs(v.translation.width) ? v.translation.height : 0
+            }
+            .onEnded { v in
+                let w = v.translation.width, h = v.translation.height
+                if abs(w) > abs(h) {
+                    if w < -50 { player.next() } else if w > 50 { player.previous() }
+                } else if h < -30 { open() } else if h > 40 { return closeSong() }
+                withAnimation(.snappy) { pulled = 0 }
+            })
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Show the player card") { folded = false }
+        .accessibilityAction(named: "Close the song", closeSong)
+    }
+
+    /// The next song starts with the whole card again
+    private func closeSong() {
+        withAnimation(.snappy) { player.close() }
+        folded = false
+        pulled = 0
     }
 }
 

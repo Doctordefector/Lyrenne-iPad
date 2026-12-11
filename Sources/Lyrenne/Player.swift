@@ -152,6 +152,18 @@ final class Player {
         if time > 3 || index == 0 { seek(0) } else { start(index - 1) }
     }
 
+    /// Ends the session: stops the song and empties the queue, so the player and its lock screen
+    /// entry go away
+    func close() {
+        loadTask?.cancel()
+        prefetchTask?.cancel()
+        av.pause()
+        av.replaceCurrentItem(with: nil)
+        queue = []; index = 0
+        time = 0; duration = 0; lyrics = []; error = nil; artwork = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
     func seek(_ t: TimeInterval) {
         av.seek(to: CMTime(seconds: t, preferredTimescale: 600))
         time = t
@@ -209,7 +221,7 @@ final class Player {
             }
             // Autoplay: near the end of the queue, top it up with the song's radio
             // Not under repeat all, which would never get back round to the start
-            if autoplay, repeatMode != .all, index >= queue.count - 2, let radio = try? await InnerTube.radio(after: song.id) {
+            if autoplay, repeatMode != .all, index >= queue.count - 2, let radio = try? await InnerTube.radio(after: song.id), !Task.isCancelled {
                 let known = Set(queue.map(\.id))
                 queue += radio.filter { !known.contains($0.id) }
             }

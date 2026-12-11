@@ -40,6 +40,9 @@ struct NowPlayingView: View {
     @Environment(Palettes.self) private var palettes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showQueue = false
+    @State private var swipe: CGFloat = 0
+    @State private var swipedOut = false
+    @GestureState private var swiping = false
 
     var body: some View {
         let palette = palettes.palette(for: player.current?.thumbnail)
@@ -161,8 +164,54 @@ struct NowPlayingView: View {
             let gone: CGFloat = shrink ? min(max(-top / max(proxy.size.height, 1), 0), 1) : 0
             return content.scaleEffect(1 - 0.3 * gone, anchor: .bottom).opacity(Double(1 - gone))
         }
+        .offset(x: swipe)
+        // The songs either side follow the finger in
+        .overlay { if swipe != 0 { neighbour(swipe < 0 ? 1 : -1, side: side) } }
         .onTapGesture { openLyrics() }
+        .simultaneousGesture(coverSwipe(side: side))
+        // A drag the page's scroll took over never reports its end; put the cover back
+        .onChange(of: swiping) { _, held in if !held && !swipedOut { withAnimation(.snappy) { swipe = 0 } } }
         .accessibilityLabel("Cover. Opens the lyrics")
+    }
+
+    @ViewBuilder private func neighbour(_ by: Int, side: CGFloat) -> some View {
+        if player.queue.indices.contains(player.index + by) {
+            SongArt(song: player.queue[player.index + by])
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: LyrenneTokens.radiusTile))
+                .offset(x: swipe + CGFloat(by) * (side + 28))
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Sideways on the cover changes songs: left for the next, right for the one before. With no
+    /// song that way the cover only leans.
+    private func coverSwipe(side: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 16)
+            .updating($swiping) { _, held, _ in held = true }
+            .onChanged { v in
+                guard !swipedOut else { return }
+                let w = v.translation.width
+                // Up and down is the page's scroll, or the sheet being closed
+                guard swipe != 0 || abs(w) > abs(v.translation.height) else { return }
+                swipe = player.queue.indices.contains(player.index + (w < 0 ? 1 : -1)) ? w : w * 0.2
+            }
+            .onEnded { v in
+                guard swipe != 0, !swipedOut else { return }
+                let by = swipe < 0 ? 1 : -1
+                // Far enough, or flicked. A flick back the other way takes it back
+                let reach = v.predictedEndTranslation.width * CGFloat(-by)
+                guard player.queue.indices.contains(player.index + by), reach > side * 0.45 else { return }
+                let target = player.index + by
+                swipedOut = true
+                withAnimation(.easeOut(duration: 0.18)) { swipe = CGFloat(-by) * (side + 28) } completion: {
+                    // No cross-fade: the new cover is already in place, the old one must not show again
+                    var plain = Transaction()
+                    plain.disablesAnimations = true
+                    withTransaction(plain) { swipe = 0; player.start(target) }
+                    swipedOut = false
+                }
+            }
     }
 
     private func titleRow(_ song: Song) -> some View {
