@@ -1,6 +1,7 @@
 // The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
 // the package still builds there and the core tests can run.
 #if canImport(UIKit)
+import PhotosUI
 import Security
 import SwiftUI
 import WebKit
@@ -124,7 +125,7 @@ final class LibraryStore {
 
     func load() async {
         loading = true
-        if let found = try? await InnerTube.libraryPlaylists() { playlists = found }
+        if let found = try? await InnerTube.libraryPlaylists() { playlists = found.map(withFreshCover) }
         loading = false
         // Liked songs whole, so every song row knows its heart. Several pages on a big library,
         // which is fine here: nothing waits on it.
@@ -174,6 +175,30 @@ final class LibraryStore {
     func added(_ id: String, title: String) {
         guard !playlists.contains(where: { $0.id == id }) else { return }
         playlists.insert(Playlist(id: id, title: title, subtitle: "Playlist", thumbnail: nil), at: min(1, playlists.count))
+    }
+
+    /// Covers changed here. YouTube's listing can carry the old one for about two minutes.
+    @ObservationIgnored private var coverChanged: [String: (url: URL?, at: Date)] = [:]
+    /// Playlists whose cover is on its way to YouTube
+    var savingCover: Set<String> = []
+
+    /// A playlist's own cover, or nil to go back to the one made from its songs. Shown once
+    /// YouTube took it.
+    func setCover(_ playlist: Playlist, jpeg: Data?) async {
+        guard savingCover.insert(playlist.id).inserted else { return } // one change at a time
+        defer { savingCover.remove(playlist.id) }
+        await edit(jpeg == nil ? "remove the cover" : "change the cover") {
+            let url = if let jpeg { try await InnerTube.setCover(playlist.id, jpeg: jpeg) } else { try await InnerTube.removeCover(playlist.id) }
+            coverChanged[playlist.id] = (url, .now)
+            // The answer usually carries the new cover; when it doesn't, the library does
+            if url == nil, let found = try? await InnerTube.libraryPlaylists() { playlists = found }
+            playlists = playlists.map(withFreshCover)
+        }
+    }
+
+    private func withFreshCover(_ p: Playlist) -> Playlist {
+        guard let c = coverChanged[p.id], let url = c.url, c.at.timeIntervalSinceNow > -120 else { return p }
+        return Playlist(id: p.id, title: p.title, subtitle: p.subtitle, thumbnail: url)
     }
 
     func delete(_ playlist: Playlist) async -> Bool {
@@ -433,7 +458,12 @@ struct PlaylistView: View {
     /// from Home or search aren't.
     private var inLibrary: Bool { library.playlists.contains { $0.id == playlist.id } }
     /// The cover, or the first song's for playlists listed without one (Liked songs)
-    private var art: URL? { playlist.thumbnail ?? songs.first?.thumbnail }
+    private var art: URL? { cover ?? songs.first?.thumbnail }
+    /// The library's copy first: a cover changed on this page shows at once
+    private var cover: URL? { library.playlists.first { $0.id == playlist.id }?.thumbnail ?? playlist.thumbnail }
+    @State private var choosingCover = false
+    @State private var picked: PhotosPickerItem?
+    @State private var picture: CoverPicture?
 
     var body: some View {
         List {
@@ -470,6 +500,18 @@ struct PlaylistView: View {
         }
         .collectionBar(title: playlist.title, collapsed: headerY < -300)
         .task(id: art) { await palettes.load(art) }
+        .photosPicker(isPresented: $choosingCover, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            picked = nil // so the same picture can be picked again
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = await CoverPicture.read(data) { picture = CoverPicture(image: image) }
+                else { library.error = "Lyrenne can't read that picture. Try another one." }
+            }
+        }
+        .sheet(item: $picture) { p in
+            CoverEditor(image: p.image) { jpeg in Task { await library.setCover(playlist, jpeg: jpeg) } }
+        }
         .confirmationDialog("Delete \(playlist.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete playlist", role: .destructive) { Task { if await library.delete(playlist) { dismiss() } } }
         } message: {
@@ -515,13 +557,21 @@ struct PlaylistView: View {
                     .disabled(songs.isEmpty)
                 if inLibrary && playlist.id != Playlist.likedSongs.id {
                     Menu {
+                        Button("Change cover", systemImage: "photo") { choosingCover = true }
+                        if InnerTube.isCustomCover(cover) {
+                            Button("Remove cover", systemImage: "arrow.uturn.backward") { Task { await library.setCover(playlist, jpeg: nil) } }
+                        }
                         Button("Delete playlist", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
-                        Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.lyOnSurface)
-                            .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                            .background(Color.lyContainer.opacity(0.7), in: .circle)
+                        Group {
+                            if library.savingCover.contains(playlist.id) { ProgressView() }
+                            else { Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)) }
+                        }
+                        .foregroundStyle(Color.lyOnSurface)
+                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                        .background(Color.lyContainer.opacity(0.7), in: .circle)
                     }
+                    .disabled(library.savingCover.contains(playlist.id))
                     .accessibilityLabel("More")
                 }
             }

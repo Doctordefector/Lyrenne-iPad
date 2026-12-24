@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var showLyrics = false
     @State private var sheetDrag: CGFloat = 0
     @State private var showSettings = ProcessInfo.processInfo.environment["LYRENNE_SETTINGS"] != nil // CI screenshots
+    @State private var showCover = ProcessInfo.processInfo.environment["LYRENNE_COVER"] != nil // CI screenshots
     @Namespace private var art
 
     var body: some View {
@@ -71,6 +72,7 @@ struct ContentView: View {
         }
         .task(id: player.current?.thumbnail) { await palettes.load(player.current?.thumbnail) }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .sheet(isPresented: $showCover) { CoverEditor(image: CoverEditor.sample) { _ in } }
         .task {
             // LYRENNE_LANDSCAPE=1: turn to landscape (CI screenshots)
             guard ProcessInfo.processInfo.environment["LYRENNE_LANDSCAPE"] != nil else { return }

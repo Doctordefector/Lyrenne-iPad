@@ -44,7 +44,7 @@ public enum InnerTube {
     }
 
     static let webRemix = Client(
-        name: "WEB_REMIX", version: "1.20260114.03.00", id: "67",
+        name: "WEB_REMIX", version: "1.20260707.12.00", id: "67",
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
 
     // ponytail: only clients whose URLs need no signature deobfuscation; desktop's web clients need
@@ -71,14 +71,34 @@ public enum InnerTube {
 
     static let filterSongs = "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
 
+    /// Desktop's `onBehalfOfUserRejected`: since December 2026 YouTube answers 400 INVALID_ARGUMENT
+    /// to playlist edits that carry `onBehalfOfUser` for an ordinary account, and takes the same
+    /// edit without it. Brand accounts may still need it, so it is sent until YouTube refuses it
+    /// once, then left out until another account signs in. A refused edit changed nothing, so
+    /// sending it again is safe.
     static func post(_ endpoint: String, client: Client, body: [String: Any], auth: Bool = false) async throws -> [String: Any] {
+        let named = auth && !onBehalfRejected && dataSyncId != nil
+        let json = try await send(endpoint, client: client, body: body, auth: auth, onBehalfOf: named ? dataSyncId : nil)
+        guard named, refusesOnBehalf(json) else { return json }
+        onBehalfRejected = true
+        return try await send(endpoint, client: client, body: body, auth: auth, onBehalfOf: nil)
+    }
+
+    nonisolated(unsafe) static var onBehalfRejected = false
+
+    static func refusesOnBehalf(_ json: [String: Any]) -> Bool {
+        let error = json["error"] as? [String: Any]
+        return error?["code"] as? Int == 400 && error?["status"] as? String == "INVALID_ARGUMENT"
+    }
+
+    private static func send(_ endpoint: String, client: Client, body: [String: Any], auth: Bool, onBehalfOf user: String?) async throws -> [String: Any] {
         var context: [String: Any] = ["clientName": client.name, "clientVersion": client.version, "hl": "en", "gl": "US"]
         context.merge(client.extra) { $1 }
         if client.userAgentInContext { context["userAgent"] = client.userAgent }
         if let visitorData { context["visitorData"] = visitorData }
         var payload = body
         payload["context"] = ["client": context]
-        if auth, let dataSyncId { payload["context"] = ["client": context, "user": ["onBehalfOfUser": dataSyncId]] }
+        if let user { payload["context"] = ["client": context, "user": ["onBehalfOfUser": user]] }
 
         var req = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/\(endpoint)?prettyPrint=false")!)
         req.httpMethod = "POST"

@@ -22,7 +22,9 @@ extension InnerTube {
     nonisolated(unsafe) public static var cookie: String?
 
     /// The signed-in account's id, sent as onBehalfOfUser so brand accounts get their own library
-    nonisolated(unsafe) public static var dataSyncId: String?
+    nonisolated(unsafe) public static var dataSyncId: String? {
+        didSet { if dataSyncId != oldValue { onBehalfRejected = false } }
+    }
 
     /// Desktop's AuthManager.refreshSession: Google rotates the session cookies, and a stored copy
     /// that never takes the rotated ones dies within weeks. Loading music.youtube.com both answers
@@ -113,13 +115,13 @@ extension InnerTube {
                     let cover = thumbnail(header?["thumbnail"]), artist = text(header?["straplineTextOne"]) ?? ""
                     // ponytail: 50 pages (~5000 songs) cap so a broken continuation can't loop forever
                     for _ in 0..<50 {
-                        out.yield(find("musicResponsiveListItemRenderer", in: json).compactMap(song(fromListItem:)).map {
+                        out.yield(find("musicResponsiveListItemRenderer", in: songList(json)).compactMap(song(fromListItem:)).map {
                             var s = $0
                             if s.thumbnail == nil { s.thumbnail = cover }
                             if s.artist.isEmpty { s.artist = artist }
                             return s
                         })
-                        guard let token = continuationToken(in: json), !Task.isCancelled else { break }
+                        guard let token = continuationToken(in: songList(json)), !Task.isCancelled else { break }
                         json = try await post("browse", client: webRemix, body: ["continuation": token], auth: true)
                     }
                     out.finish()
@@ -127,6 +129,13 @@ extension InnerTube {
             }
             out.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The part of a page that holds the playlist's own songs. Under a playlist of the listener's
+    /// own YouTube also puts Suggestions, with their own rows and next page, which are not in it.
+    /// Albums and later pages have no such shelf and are read whole.
+    static func songList(_ json: [String: Any]) -> [String: Any] {
+        find("musicPlaylistShelfRenderer", in: json).first ?? json
     }
 
     // MARK: History
@@ -209,6 +218,65 @@ extension InnerTube {
 
     public static func deletePlaylist(_ playlistId: String) async throws {
         try await write("playlist/delete", ["playlistId": bare(playlistId)])
+    }
+
+    // MARK: Playlist covers
+
+    /// Gives a playlist its own cover, a JPEG of at most 2 MB, on YouTube, so every device shows
+    /// it. Returns the new cover's address when YouTube's answer carries it.
+    public static func setCover(_ playlistId: String, jpeg: Data) async throws -> URL? {
+        guard cookie != nil else { throw failure("Sign in to change your library") }
+        let (_, started) = try await upload([:], ["X-Goog-Upload-Command": "start", "X-Goog-Upload-Protocol": "resumable",
+                                                  "X-Goog-Upload-Header-Content-Length": "\(jpeg.count)"], Data())
+        guard let id = started.value(forHTTPHeaderField: "X-Goog-Upload-Id") ?? started.value(forHTTPHeaderField: "X-Guploader-Uploadid"),
+              !id.isEmpty else { throw failure("YouTube did not start the picture upload") }
+        let (data, _) = try await upload(["upload_id": id, "upload_protocol": "resumable"],
+                                         ["X-Goog-Upload-Command": "upload, finalize", "X-Goog-Upload-Offset": "0"], jpeg)
+        guard let blob = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["encryptedBlobId"] as? String
+        else { throw failure("YouTube did not take the picture") }
+        let json = try await write("browse/edit_playlist", coverBody(playlistId, blob: blob))
+        return newCover(json)
+    }
+
+    /// Back to the cover YouTube makes from the playlist's songs
+    public static func removeCover(_ playlistId: String) async throws -> URL? {
+        newCover(try await write("browse/edit_playlist", ["playlistId": bare(playlistId), "actions": [[
+            "action": "ACTION_REMOVE_CUSTOM_THUMBNAIL", "deletedCustomThumbnail": coverKey,
+        ]]]))
+    }
+
+    /// A cover someone chose, not one made from the songs. YouTube names its copies so.
+    public static func isCustomCover(_ url: URL?) -> Bool { url?.absoluteString.contains("studio_square_thumbnail") == true }
+
+    static let coverKey = ["name": "studio_square_thumbnail", "type": "PLAYLIST_IMAGE_TYPE_CUSTOM_THUMBNAIL"]
+
+    /// `imageKey` is required: without it YouTube answers 400
+    static func coverBody(_ playlistId: String, blob: String) -> [String: Any] {
+        ["playlistId": bare(playlistId), "actions": [[
+            "action": "ACTION_SET_CUSTOM_THUMBNAIL",
+            "addedCustomThumbnail": ["imageKey": coverKey, "playlistScottyEncryptedBlobId": blob],
+        ]]]
+    }
+
+    static func newCover(_ json: [String: Any]) -> URL? {
+        find("musicResponsiveHeaderRenderer", in: json["newHeader"] ?? [String: Any]()).first.flatMap { thumbnail($0["thumbnail"]) }
+    }
+
+    private static func upload(_ query: [String: String], _ headers: [String: String], _ body: Data) async throws -> (Data, HTTPURLResponse) {
+        var url = URLComponents(string: "https://music.youtube.com/playlist_image_upload/playlist_custom_thumbnail")!
+        if !query.isEmpty { url.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
+        var req = URLRequest(url: url.url!)
+        req.httpMethod = "POST"
+        req.httpBody = body
+        req.httpShouldHandleCookies = false
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        for (k, v) in clientHeaders(webRemix).merging(authHeaders(), uniquingKeysWith: { $1 }).merging(headers, uniquingKeysWith: { $1 }) {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        if let visitorData { req.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id") }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("YouTube refused the picture") }
+        return (data, http)
     }
 
     /// An edit as the signed-in user. A refusal comes back as a JSON error (with HTTP 4xx, which

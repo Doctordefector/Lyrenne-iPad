@@ -237,7 +237,8 @@ struct PlayerTabsCard: View {
                 ForEach(tabs, id: \.self) { t in
                     let on = t == shown
                     Button { tab = t } label: {
-                        Text(t.rawValue).lyrenneType(.label)
+                        // One line, a touch smaller in a narrow column, never "Recen / t"
+                        Text(t.rawValue).lyrenneType(.label).lineLimit(1).minimumScaleFactor(0.75)
                             .foregroundStyle(on ? Color.onGold : Color.lyOnSurface.opacity(0.8))
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(on ? Color.gold : Color.clear, in: .capsule)
@@ -245,9 +246,9 @@ struct PlayerTabsCard: View {
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if shown == .upNext {
-                    Button("Edit") { showQueue = true }.lyrenneType(.titleM).foregroundStyle(Color.gold).frame(minHeight: 36)
+                    Button("Edit") { showQueue = true }.fixedSize().lyrenneType(.titleM).foregroundStyle(Color.gold).frame(minHeight: 36)
                 }
             }
             .padding(.horizontal, 12).padding(.top, 12)

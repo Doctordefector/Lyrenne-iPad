@@ -15,6 +15,8 @@ Made by Andrei ([Doctordefector](https://github.com/Doctordefector)) with love <
 - Artist pages (top songs, albums, singles, related artists) and album pages; tap the artist
   under Now Playing, or long-press a song for Go to artist / Go to album
 - Library tab: sign in with Google, then your Liked songs and playlists (Play, Shuffle, Download all)
+- Playlist covers: on one of your playlists, ⋯ > Change cover, pick a picture, drag and pinch it into the square.
+  It goes to YouTube, so your other devices show it too. Remove cover goes back to the one made from the songs
 - Downloads (top of Library, signed in or not): songs kept for offline listening; downloaded songs always play from disk. They
   are also in the Files app under **On My iPad > Lyrenne** as `Artist - Title [id].m4a` (the id is
   how the app finds them; deleting one there removes the download)
@@ -58,6 +60,14 @@ kept in the Keychain. Google rotates session cookies and a stored copy dies with
 rotated ones are folded back, so every launch loads music.youtube.com with it, reads `LOGGED_IN`, and
 merges the new cookies (desktop's `AuthManager.refreshSession`). An expired session says so and asks
 you to sign in again; being offline keeps the login.
+
+## Playlist edits (December 2026)
+
+- Since December 2026 YouTube answers `400 INVALID_ARGUMENT` to playlist edits that carry `onBehalfOfUser` for an
+  ordinary account. `InnerTube.post` sends the field until it is refused once, then leaves it out (desktop's
+  `onBehalfOfUserRejected`); a brand account may still need it.
+- A cover is three requests (`setCover`): start an upload, send the JPEG, then name it in an edit. `imageKey` is required.
+- Your own playlists come with YouTube's Suggestions under them. `songList` keeps those out of the song list.
 
 ## Streams (October 2026)
 
