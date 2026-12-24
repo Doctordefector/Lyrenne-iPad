@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGRect(x:y:width:height:); Linux has it in Foundation
+#endif
 
 /// The square cut out of a picture for a playlist cover: desktop's `CoverCrop`, the same rules.
 /// The centre is a fraction of the picture's size.
