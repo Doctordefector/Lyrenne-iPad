@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.6.0",
+          "date": "2026-12-24T22:07:08Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Give your playlists their own cover.** Open one of your playlists, tap ⋯, then Change cover. Pick a picture, drag and pinch it into the square, and save. It goes to YouTube, so your other devices show it too. Remove cover brings the old one back.\n- **Creating playlists and adding songs to them works again.** YouTube changed what it accepts this month and was refusing both.\n- **Playlists list only your songs.** Short playlists of your own also showed YouTube's suggestions as if you had added them.\n- The Up next, Lyrics and Recent tabs stay on one line in a narrow player.",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.6.0/Lyrenne-0.6.0.ipa",
+          "size": 1575638,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.5.0",
           "date": "2026-12-07T10:50:12Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Up next, Lyrics, Recent.** On Now Playing, the lyrics card and the Up next card are one card with three tabs. Edit opens the whole queue.\n- **A new mini player in narrow windows.** In Slide Over or a narrow split, the mini player is a card: cover, title and like, a gold seek bar you can drag, and previous, play, next plus one button you choose (lyrics, up next, shuffle or repeat; long press the card or Settings). Swipe it down to fold it to one line, tap to bring it back.\n- **Swipe songs in lists.** Swipe a song right to play it next, left to like it (signed in).\n- **Downloads badge.** The Library tab shows how many songs are still downloading.\n- **New buttons.** Buttons and pickers have a new look: gold for the main action, a dark capsule with a thin gold outline for the rest, and a sliding gold picker for choices like Mix's blend.",
