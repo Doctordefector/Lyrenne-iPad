@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public struct LyricLine: Hashable, Sendable {
+public struct LyricLine: Hashable, Codable, Sendable {
     public let time: TimeInterval
     public let text: String
     /// Each sung word's own timing, when the provider gives it (Apple's TTML); empty otherwise
@@ -13,7 +13,7 @@ public struct LyricLine: Hashable, Sendable {
 }
 
 /// One timed piece of a line: a word, or a syllable when the provider splits words
-public struct LyricWord: Hashable, Sendable {
+public struct LyricWord: Hashable, Codable, Sendable {
     public let time: TimeInterval
     public let end: TimeInterval
     public let text: String
@@ -40,18 +40,35 @@ public func clock(_ t: TimeInterval) -> String {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-/// Desktop's provider chain (LyricsManager.kt): BetterLyrics, LrcLib, KuGou, then YouTube Music.
-/// Desktop's last resort, YouTube transcripts, is left out: get_transcript answers 400 to every
-/// client now, desktop's included. Synced lines when a provider has them, plain text otherwise.
+/// The sources (desktop's LyricsSource.kt) and the formats they send. YouTube transcripts are left
+/// out: get_transcript answers 400 to every client now, desktop's included.
 public enum Lyrics {
-    /// [length] is the song's listed length in seconds. LrcLib and KuGou match on it, which is
-    /// what picks the album cut over the radio edit, whose timings are off for this recording.
-    public static func fetch(title: String, artist: String, length: TimeInterval?, videoId: String) async -> [LyricLine] {
-        let length = length.map { Int($0.rounded()) }
-        if let lines = await betterLyrics(title, artist, length) { return lines }
-        if let lines = await lrcLib(title, artist, length) { return lines }
-        if let lines = await kuGou(title, artist, length) { return lines }
-        return await youTube(videoId) ?? []
+    /// The best lyrics [sources] have, see LyricsPick. [length] is the song's listed length in
+    /// seconds. LrcLib and KuGou match on it, which is what picks the album cut over the radio
+    /// edit, whose timings are off for this recording.
+    ///
+    /// Lyrics found before come from [cache] unless [afresh]. [onFound] gets every improvement as it
+    /// arrives, so plain lyrics are on screen while a timed version is still being looked for.
+    @discardableResult
+    public static func fetch(title: String, artist: String, length: TimeInterval?, videoId: String,
+                             sources: [LyricsSource] = LyricsSource.allCases, cache: LyricsCache? = nil, afresh: Bool = false,
+                             onFound: @MainActor @Sendable ([LyricLine]) -> Void = { _ in }) async -> [LyricLine] {
+        if !afresh, let kept = cache?.get(videoId), sources.contains(kept.source) {
+            await onFound(kept.lines)
+            return kept.lines
+        }
+        let seconds = length.map { Int($0.rounded()) }
+        let best = await LyricsPick.best(of: sources, onFound: onFound) { source in
+            switch source {
+            case .betterLyrics: await betterLyrics(title, artist, seconds)
+            case .lrcLib: await lrcLib(title, artist, seconds)
+            case .kuGou: await kuGou(title, artist, seconds)
+            case .youTube: await youTube(videoId)
+            }
+        }
+        // Without a length the match is a guess, and a cancelled lookup asked only some: not kept
+        if let best, length != nil, !Task.isCancelled { cache?.put(videoId, best) }
+        return best?.lines ?? []
     }
 
     // MARK: Providers. Each is nil when it has nothing, so the chain moves on.
@@ -99,7 +116,8 @@ public enum Lyrics {
                                       ["fmt": "lrc", "charset": "utf8", "client": "pc", "ver": "1", "id": id, "accesskey": key]))
         guard let content = (download as? [String: Any])?["content"] as? String,
               let data = Data(base64Encoded: content) else { return nil }
-        return nonEmpty(kuGouLines(String(decoding: data, as: UTF8.self)))
+        let lines = kuGouLines(String(decoding: data, as: UTF8.self))
+        return isNotice(lines) ? nil : nonEmpty(lines)
     }
 
     static func kuGouCandidates(_ query: [String: String?]) async -> [[String: Any]] {
@@ -179,6 +197,15 @@ public enum Lyrics {
         if let i = lines.prefix(min(30, lines.count / 2)).lastIndex(where: { $0.wholeMatch(of: credit) != nil }) { lines.removeFirst(i + 1) }
         if let i = lines.suffix(min(30, lines.count / 2)).firstIndex(where: { $0.wholeMatch(of: credit) != nil }) { lines.removeSubrange(i...) }
         return parse(lines.joined(separator: "\n"))
+    }
+
+    /// KuGou answers an instrumental with "纯音乐，请欣赏" ("instrumental, please enjoy"): no lyrics,
+    /// so the next source is asked (desktop's LyricsPlaceholder)
+    static func isNotice(_ lines: [LyricLine]) -> Bool {
+        let words = lines.map(\.text).filter { !$0.isEmpty && $0 != "♪" }
+        return (1...3).contains(words.count) && words.allSatisfy { line in
+            ["纯音乐", "請欣賞", "请欣赏", "没有填词", "沒有填詞"].contains { line.contains($0) }
+        }
     }
 
     // MARK: Matching, as desktop's LrcLib.kt cleans before searching

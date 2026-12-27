@@ -1,4 +1,5 @@
 import Foundation
+import LyrenneCore
 
 /// What the user changed about a song's lyrics, per song id, in UserDefaults: how far they're
 /// moved in time, and lyrics they wrote or edited. Desktop keeps the same two things in
@@ -6,6 +7,10 @@ import Foundation
 enum LyricsTweaks {
     private static let offsetsKey = "lyricsOffsets"
     private static let editedKey = "lyricsEdited"
+    /// The lyrics sources switched off, see LyricsSource.on(without:)
+    static let sourcesOffKey = "lyricsSourcesOff"
+
+    static var sources: [LyricsSource] { LyricsSource.on(without: UserDefaults.standard.string(forKey: sourcesOffKey) ?? "") }
 
     /// Seconds; positive shows the lyrics sooner
     static func offset(_ id: String) -> TimeInterval {

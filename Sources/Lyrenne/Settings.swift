@@ -13,6 +13,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(PlayReporter.settingKey) private var reportPlays = false
     @AppStorage("lyricsRomanize") private var romanize = true
+    @AppStorage(LyricsTweaks.sourcesOffKey) private var sourcesOff = ""
     @AppStorage("togetherName") private var togetherName = "iPad"
     @AppStorage("searchHistory") private var searchHistory = ""
     @AppStorage("cardSlot") private var cardSlot = CardSlot.lyrics.rawValue
@@ -57,6 +58,16 @@ struct SettingsSheet: View {
                     Toggle("Show how lyrics read", isOn: $romanize)
                 } header: { header("Lyrics") } footer: {
                     Text("Romanized Japanese, Korean, Chinese, Cyrillic and other scripts under each line.")
+                }
+
+                Section {
+                    ForEach(LyricsSource.allCases, id: \.self) { source in
+                        Toggle(source.label, isOn: Binding {
+                            LyricsSource.on(without: sourcesOff).contains(source)
+                        } set: { sourcesOff = source.switched(on: $0, in: sourcesOff) })
+                    }
+                } header: { header("Lyrics sources") } footer: {
+                    Text("Lyrics that follow each word win, then each line, then plain text.")
                 }
 
                 Section {

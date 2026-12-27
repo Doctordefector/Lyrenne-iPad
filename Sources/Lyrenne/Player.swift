@@ -39,6 +39,7 @@ final class Player {
     @ObservationIgnored private var listens = ListenTracker()
 
     init() {
+        Task.detached(priority: .background) { LyricsCache.shared.prune() }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         av.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] t in
             MainActor.assumeIsolated {
@@ -176,7 +177,7 @@ final class Player {
         loadTask?.cancel()
         loadTask = Task {
             // Lyrics and artwork don't wait on the audio, and still show if it fails
-            async let lyr = Self.lyrics(for: song, edited: edited)
+            async let lyr: Void = edited == nil ? lookUpLyrics(song) : ()
             async let art = loadArtwork(song.artwork)
             do {
                 let local = Downloads.file(for: song.id)
@@ -198,11 +199,8 @@ final class Player {
                 self.error = error.localizedDescription
             }
             onLoaded?(song.id)
-            // Checked before writing: a song skipped mid-lookup used to put its lyrics on the next one
-            let found = await lyr
+            await lyr
             guard !Task.isCancelled else { return }
-            // Lyrics edited or reverted while this loaded are already on screen, or on their way
-            if let mine = LyricsTweaks.edited(song.id) { lyrics = Lyrics.edited(mine) } else if edited == nil { lyrics = found }
             if let image = await art {
                 artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 updateNowPlaying()
@@ -216,9 +214,15 @@ final class Player {
         }
     }
 
-    nonisolated static func lyrics(for song: Song, edited: String?) async -> [LyricLine] {
-        if let edited { return Lyrics.edited(edited) }
-        return await Lyrics.fetch(title: song.title, artist: song.artist, length: song.seconds, videoId: song.id)
+    /// Shows the best lyrics the sources have for [song], each improvement as it arrives
+    private func lookUpLyrics(_ song: Song, afresh: Bool = false) async {
+        await Lyrics.fetch(title: song.title, artist: song.artist, length: song.seconds, videoId: song.id,
+                           sources: LyricsTweaks.sources, cache: .shared, afresh: afresh) { [weak self] lines in
+            // Checked before writing: a song skipped mid-lookup used to put its lyrics on the next
+            // one. Lyrics edited meanwhile stay
+            guard let self, self.current?.id == song.id, !self.lyricsEdited else { return }
+            self.lyrics = lines
+        }
     }
 
     /// Moves the playing song's lyrics, and remembers it for that song
@@ -237,17 +241,13 @@ final class Player {
         lyricsEdited = true
     }
 
-    /// Forgets the user's lyrics for the playing song and looks them up again
+    /// Forgets the lyrics kept for the playing song, the user's own included, and looks them up again
     func revertLyrics() {
         guard let song = current else { return }
         LyricsTweaks.setEdited(nil, for: song.id)
         lyricsEdited = false
         lyrics = []
-        Task {
-            let found = await Lyrics.fetch(title: song.title, artist: song.artist, length: song.seconds, videoId: song.id)
-            // Still that song, and not edited again meanwhile
-            if current?.id == song.id, !lyricsEdited { lyrics = found }
-        }
+        Task { await lookUpLyrics(song, afresh: true) }
     }
 
     /// Streams are fetched whole and played from a file: googlevideo refuses the open-ended

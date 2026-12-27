@@ -75,6 +75,10 @@ struct FullLyricsView: View {
             if foreign {
                 toolButton("character.textbox", label: romanize ? "Hide romanization" : "Show romanization", on: romanize) { romanize.toggle() }
             }
+            // The user's own lyrics are only given up from the editor, which asks for it by name
+            if player.current != nil, !player.lyricsEdited {
+                toolButton("arrow.clockwise", label: "Look up lyrics again", on: false) { player.revertLyrics() }
+            }
             toolButton("square.and.pencil", label: hasLyrics ? "Edit lyrics" : "Write lyrics", on: false) {
                 editing = EditedText(text: hasLyrics ? Lyrics.text(player.lyrics) : "")
             }
