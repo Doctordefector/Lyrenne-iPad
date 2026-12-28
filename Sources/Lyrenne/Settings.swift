@@ -24,79 +24,81 @@ struct SettingsSheet: View {
         @Bindable var player = player
         NavigationStack {
             List {
-                Section {
-                    if session.signedIn {
-                        Label("Signed in to YouTube Music", systemImage: "person.crop.circle.fill.badge.checkmark")
-                        Toggle(isOn: $reportPlays) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Count plays on YouTube")
-                                Text("Songs you finish here join your YouTube Music history")
-                                    .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+                Group {
+                    Section {
+                        if session.signedIn {
+                            Label("Signed in to YouTube Music", systemImage: "person.crop.circle.fill.badge.checkmark")
+                            Toggle(isOn: $reportPlays) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Count plays on YouTube")
+                                    Text("Songs you finish here join your YouTube Music history")
+                                        .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+                                }
                             }
+                            Button("Sign out", role: .destructive) { confirmSignOut = true }
+                        } else {
+                            Text(session.message ?? "Sign in to bring your liked songs and playlists, and to save mixes.")
+                                .foregroundStyle(Color.lyOnSurfaceVariant)
+                            Button("Sign in") { showLogin = true }.foregroundStyle(Color.gold)
                         }
-                        Button("Sign out", role: .destructive) { confirmSignOut = true }
-                    } else {
-                        Text(session.message ?? "Sign in to bring your liked songs and playlists, and to save mixes.")
-                            .foregroundStyle(Color.lyOnSurfaceVariant)
-                        Button("Sign in") { showLogin = true }.foregroundStyle(Color.gold)
+                    } header: { header("Account") }
+
+                    Section {
+                        Toggle("Autoplay similar songs", isOn: $player.autoplay)
+                    } header: { header("Playback") } footer: {
+                        Text("When the queue runs out, songs like the last one keep playing.")
                     }
-                } header: { header("Account") }
 
-                Section {
-                    Toggle("Autoplay similar songs", isOn: $player.autoplay)
-                } header: { header("Playback") } footer: {
-                    Text("When the queue runs out, songs like the last one keep playing.")
-                }
-
-                Section {
-                    Segmented(options: CardSlot.allCases.map { ($0.rawValue, $0.label) }, selection: $cardSlot)
-                } header: { header("Player card") } footer: {
-                    Text("The fourth button on the player above the tabs, on an iPhone or in a narrow window. Long press the card to change it there too.")
-                }
-
-                Section {
-                    Toggle("Show how lyrics read", isOn: $romanize)
-                } header: { header("Lyrics") } footer: {
-                    Text("Romanized Japanese, Korean, Chinese, Cyrillic and other scripts under each line.")
-                }
-
-                Section {
-                    ForEach(LyricsSource.allCases, id: \.self) { source in
-                        Toggle(source.label, isOn: Binding {
-                            LyricsSource.on(without: sourcesOff).contains(source)
-                        } set: { sourcesOff = source.switched(on: $0, in: sourcesOff) })
+                    Section {
+                        Segmented(options: CardSlot.allCases.map { ($0.rawValue, $0.label) }, selection: $cardSlot)
+                    } header: { header("Player card") } footer: {
+                        Text("The fourth button on the player above the tabs, on an iPhone or in a narrow window. Long press the card to change it there too.")
                     }
-                } header: { header("Lyrics sources") } footer: {
-                    Text("Lyrics that follow each word win, then each line, then plain text.")
-                }
 
-                Section {
-                    TextField("Your name", text: $togetherName)
-                } header: { header("Listen Together") } footer: {
-                    Text("What the host and others in the room see.")
-                }
+                    Section {
+                        Toggle("Show how lyrics read", isOn: $romanize)
+                    } header: { header("Lyrics") } footer: {
+                        Text("Romanized Japanese, Korean, Chinese, Cyrillic and other scripts under each line.")
+                    }
 
-                Section {
-                    LabeledContent("Downloads", value: downloads.songs.count == 1 ? "1 song" : "\(downloads.songs.count) songs")
-                    Button("Clear recent searches") { searchHistory = "" }
-                        .disabled(searchHistory.isEmpty)
-                } header: { header("On this \(deviceName)") } footer: {
-                    Text("Downloads are also in the Files app under On My \(deviceName) > Lyrenne.")
-                }
+                    Section {
+                        ForEach(LyricsSource.allCases, id: \.self) { source in
+                            Toggle(source.label, isOn: Binding {
+                                LyricsSource.on(without: sourcesOff).contains(source)
+                            } set: { sourcesOff = source.switched(on: $0, in: sourcesOff) })
+                        }
+                    } header: { header("Lyrics sources") } footer: {
+                        Text("Lyrics that follow each word win, then each line, then plain text.")
+                    }
 
-                Section {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Link("Lyrenne for iPad and iPhone on GitHub", destination: URL(string: "https://github.com/Doctordefector/Lyrenne-iPad")!)
-                    Link("Made by Andrei with love <3", destination: URL(string: "https://github.com/Doctordefector")!)
-                } header: { header("About") } footer: {
-                    Text("Free and open source (GPL-3.0). Set in Plus Jakarta Sans, under the SIL Open Font License.")
+                    Section {
+                        TextField("Your name", text: $togetherName)
+                    } header: { header("Listen Together") } footer: {
+                        Text("What the host and others in the room see.")
+                    }
+
+                    Section {
+                        LabeledContent("Downloads", value: downloads.songs.count == 1 ? "1 song" : "\(downloads.songs.count) songs")
+                        Button("Clear recent searches") { searchHistory = "" }
+                            .disabled(searchHistory.isEmpty)
+                    } header: { header("On this \(deviceName)") } footer: {
+                        Text("Downloads are also in the Files app under On My \(deviceName) > Lyrenne.")
+                    }
+
+                    Section {
+                        LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                        Link("Lyrenne for iPad and iPhone on GitHub", destination: URL(string: "https://github.com/Doctordefector/Lyrenne-iPad")!)
+                        Link("Made by Andrei with love <3", destination: URL(string: "https://github.com/Doctordefector")!)
+                    } header: { header("About") } footer: {
+                        Text("Free and open source (GPL-3.0). Set in Plus Jakarta Sans, under the SIL Open Font License.")
+                    }
                 }
+                .listRowBackground(Color.lyContainerHigh) // on the List itself it does nothing
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.lySurface)
             .tint(.gold)
-            .listRowBackground(Color.lyContainer)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

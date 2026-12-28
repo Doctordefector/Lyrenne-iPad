@@ -249,6 +249,19 @@ jobs:
           shot 5-library 8 SIMCTL_CHILD_LYRENNE_TAB=Library
           shot 6-search 14 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk"
           shot 7-settings 6 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_SETTINGS=1
+          python3 - "$data/Library/Application Support/heard.json" <<'EOF'
+          import json, sys, time
+          songs = [("5NV6Rdv1a3I", "Get Lucky", "Daft Punk", "4:09"), ("mMfxI3r_LyA", "Lady", "Modjo", "3:42"),
+                   ("nPvuNsRccVw", "Treasure", "Bruno Mars", "3:12"), ("qFLhGq0060w", "I Feel It Coming", "The Weeknd", "4:58"),
+                   ("yyDUC1LUXSU", "Blurred Lines", "Robin Thicke", "4:32"), ("9kXiLeBXzG4", "Alright", "Jamiroquai", "3:47"),
+                   ("_2DkJjBiCWY", "Vowels", "Capital Cities", "3:09"), ("ozv4q2ov3Mk", "Feels", "Calvin Harris", "3:43"),
+                   ("RVmG_d3HKBA", "Relax, Take It Easy", "MIKA", "3:56"), ("FQlAEiCb8m0", "Music Sounds Better With You", "Stardust", "4:23"),
+                   ("VWSRtPTmRr4", "Gust of Wind", "Pharrell Williams", "4:59"), ("M-ON8nRIbFY", "Who's Hurting Who", "Nile Rodgers", "3:13")]
+          # Dates are stored as seconds since 2001, Swift's reference date
+          last = time.time() - 978307200 - 30 * 86400
+          entries = [{"song": {"id": i, "title": t, "artist": a, "duration": d}, "last": last, "count": 2} for i, t, a, d in songs]
+          json.dump({"entries": entries}, open(sys.argv[1], "w"))
+          EOF
           shot 8-mix 25 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_MIX=Balanced
           shot 9-cover 6 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_COVER=1
           shot 9-together 6 SIMCTL_CHILD_LYRENNE_TAB=Together

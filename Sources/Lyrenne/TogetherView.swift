@@ -116,6 +116,7 @@ struct TogetherView: View {
                 } footer: {
                     Text("Join a room someone started in Lyrenne on their computer or phone (Listen Together). Their music plays here in sync; the host approves you first.")
                 }
+                .listRowBackground(Color.lyGlassHigh)
                 Section {
                     Button { room.join(code: code, name: name, player: player) } label: {
                         Label("Join room", systemImage: "person.2.fill").frame(maxWidth: .infinity)
@@ -125,6 +126,7 @@ struct TogetherView: View {
                     .listRowBackground(Color.clear)
                     if let m = room.message {
                         Label(m, systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
+                            .listRowBackground(Color.clear)
                     }
                 }
             case .waiting:
@@ -135,6 +137,7 @@ struct TogetherView: View {
                     }
                     Button("Cancel", role: .destructive) { room.leave(player) }
                 }
+                .listRowBackground(Color.lyGlassHigh)
             case .joined(let roomCode):
                 Section {
                     LabeledContent("Room", value: roomCode).font(.body.monospaced())
@@ -142,14 +145,15 @@ struct TogetherView: View {
                 } footer: {
                     Text("The host picks the songs. Pausing here only pauses you; Resync catches up with the room.")
                 }
+                .listRowBackground(Color.lyGlassHigh)
                 Section {
                     Button("Resync with host", systemImage: "arrow.triangle.2.circlepath") { room.resync() }
                     Button("Leave room", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { room.leave(player) }
                 }
+                .listRowBackground(Color.lyGlassHigh)
             }
         }
         .listStyle(.insetGrouped)
-        .listRowBackground(Color.lyGlass)
         .scrollContentBackground(.hidden)
         .glowPage()
         .animation(.default, value: room.status)

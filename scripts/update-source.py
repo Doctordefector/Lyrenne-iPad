@@ -19,7 +19,7 @@ version = rel["tagName"].lstrip("v")
 entry = {
     "version": version,
     "date": rel["publishedAt"],
-    "localizedDescription": rel["body"].strip() or f"Lyrenne for iPad {version}",
+    "localizedDescription": rel["body"].strip() or f"Lyrenne for iPhone and iPad {version}",
     "downloadURL": ipa["url"],
     "size": ipa["size"],
     "minOSVersion": min_os,

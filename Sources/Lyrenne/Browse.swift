@@ -128,7 +128,7 @@ struct HomeView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 Pill(title: "Mix", icon: "sparkles", selected: true) { showMix = true }
-                Text("Songs you know and songs you don't, 40 at a time")
+                Text(sizeClass == .compact ? "40 songs, known and new" : "Songs you know and songs you don't, 40 at a time")
                     .lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant).lineLimit(1)
                     .padding(.leading, 4)
             }
