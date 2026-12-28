@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.8.0",
+          "date": "2026-12-28T21:50:16Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Lyrenne runs on iPhone.** Tabs at the bottom, a player card above them, and full-screen lyrics made for a phone. iOS 17 or newer, held upright. On an iPad nothing moves.\n- **The room takes the cover's colours.** A soft glow behind every page, which gently swells with the music. It holds still while paused, in Low Power Mode and with Reduce Motion on.\n- **The little bars on the playing song** now move with the music too.\n- Settings opens from Home on an iPhone and in narrow iPad windows.",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.8.0/Lyrenne-0.8.0.ipa",
+          "size": 1671578,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.7.0",
           "date": "2026-12-27T21:02:14Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Better lyrics win.** Lyrics that follow each word come first, then line by line, then plain text. Plain lyrics still show right away while Lyrenne looks for a timed version.\n- **Lyrics load instantly the next time.** Lyrics that were found are kept on the iPad.\n- **Choose your sources.** Settings turns BetterLyrics, LrcLib, KuGou and YouTube on or off.\n- **Look up again.** The round arrow in full-screen lyrics fetches a song's lyrics afresh.\n- Instrumentals no longer show a line of Chinese as their lyrics.",
