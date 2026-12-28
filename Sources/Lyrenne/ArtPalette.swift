@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import ImageIO
 import SwiftUI
@@ -69,15 +69,16 @@ enum CoverPixels {
     }
 }
 
-/// Three soft blobs of the cover's hues drifting slowly behind the player (one loop about 40 s),
-/// drawn at 30 fps at most. Still while the music is paused or [visible] is false; a plain
-/// two-stop gradient under Reduce Motion. A new palette cross-fades in over 600 ms.
+/// Three soft blobs of the cover's hues drifting slowly behind the player (one loop about 40 s) and
+/// swelling with the music, drawn at 30 fps at most. Still while the music is paused, in Low Power
+/// Mode or when [visible] is false; a plain two-stop gradient under Reduce Motion. A new palette cross-fades in over 600 ms.
 struct Backdrop: View {
     let palette: ArtPalette
     let playing: Bool
     var visible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(Glow.self) private var glow
 
     var body: some View {
         ZStack {
@@ -87,22 +88,22 @@ struct Backdrop: View {
                     LinearGradient(colors: [palette.blob(0), palette.blob(1).opacity(0.6), Color.lyBackground],
                                    startPoint: .top, endPoint: .bottom)
                 } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing || !visible || scenePhase != .active)) { context in
-                        let t = context.date.timeIntervalSinceReferenceDate
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing || !visible || glow.lowPower || scenePhase != .active)) { context in
+                        let now = glow.sample(context.date)
                         Canvas { gc, size in
                             let loop = 2 * Double.pi / 40
-                            let reach = max(size.width, size.height)
+                            let reach = max(size.width, size.height) * CGFloat(0.92 + 0.14 * now.energy)
                             // Each blob circles its own home at its own pace
                             let homes: [(x: Double, y: Double, r: Double, speed: Double, phase: Double)] = [
                                 (0.25, 0.18, 0.75, 1.0, 0), (0.85, 0.45, 0.65, 0.8, 2.1), (0.35, 0.85, 0.7, 1.2, 4.2),
                             ]
                             for (i, home) in homes.enumerated() {
-                                let angle: Double = t * loop * home.speed + home.phase
+                                let angle: Double = now.time * loop * home.speed + home.phase
                                 let fx: Double = home.x + 0.12 * cos(angle)
                                 let fy: Double = home.y + 0.08 * sin(angle * 1.3)
                                 let center = CGPoint(x: size.width * CGFloat(fx), y: size.height * CGFloat(fy))
                                 let radius: CGFloat = reach * CGFloat(home.r)
-                                let color = palette.blob(i)
+                                let color = palette.blob(i).opacity(0.78 + 0.22 * now.energy)
                                 gc.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
                                         with: .radialGradient(Gradient(colors: [color, color.opacity(0)]),
                                                               center: center, startRadius: 0, endRadius: radius))

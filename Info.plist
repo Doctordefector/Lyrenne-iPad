@@ -2,9 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- iPad only -->
+    <!-- iPhone and iPad -->
     <key>UIDeviceFamily</key>
-    <array><integer>2</integer></array>
+    <array><integer>1</integer><integer>2</integer></array>
+    <!-- Without this an iPhone shows the app in a small letterboxed box -->
+    <key>UILaunchScreen</key>
+    <dict/>
+    <!-- Upright on an iPhone: the narrow layout has no room for lyrics lying down -->
+    <key>UISupportedInterfaceOrientations</key>
+    <array><string>UIInterfaceOrientationPortrait</string></array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
     <!-- Keeps playing with the screen locked or another app open -->
     <key>UIBackgroundModes</key>
     <array><string>audio</string></array>

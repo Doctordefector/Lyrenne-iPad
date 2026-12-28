@@ -1,10 +1,10 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
 
-/// Settings, behind the lyre at the top of the rail (and the gear in Library on a narrow split).
+/// Settings, behind the lyre at the top of the rail (and the gear on Home and in Library on an iPhone or a narrow split).
 /// Only switches the app already has, gathered in one place.
 struct SettingsSheet: View {
     @Environment(Session.self) private var session
@@ -14,7 +14,7 @@ struct SettingsSheet: View {
     @AppStorage(PlayReporter.settingKey) private var reportPlays = false
     @AppStorage("lyricsRomanize") private var romanize = true
     @AppStorage(LyricsTweaks.sourcesOffKey) private var sourcesOff = ""
-    @AppStorage("togetherName") private var togetherName = "iPad"
+    @AppStorage("togetherName") private var togetherName = deviceName
     @AppStorage("searchHistory") private var searchHistory = ""
     @AppStorage("cardSlot") private var cardSlot = CardSlot.lyrics.rawValue
     @State private var showLogin = false
@@ -51,7 +51,7 @@ struct SettingsSheet: View {
                 Section {
                     Segmented(options: CardSlot.allCases.map { ($0.rawValue, $0.label) }, selection: $cardSlot)
                 } header: { header("Player card") } footer: {
-                    Text("The fourth button on the player above the tabs in a narrow window. Long press the card to change it there too.")
+                    Text("The fourth button on the player above the tabs, on an iPhone or in a narrow window. Long press the card to change it there too.")
                 }
 
                 Section {
@@ -80,13 +80,13 @@ struct SettingsSheet: View {
                     LabeledContent("Downloads", value: downloads.songs.count == 1 ? "1 song" : "\(downloads.songs.count) songs")
                     Button("Clear recent searches") { searchHistory = "" }
                         .disabled(searchHistory.isEmpty)
-                } header: { header("On this iPad") } footer: {
-                    Text("Downloads are also in the Files app under On My iPad > Lyrenne.")
+                } header: { header("On this \(deviceName)") } footer: {
+                    Text("Downloads are also in the Files app under On My \(deviceName) > Lyrenne.")
                 }
 
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Link("Lyrenne for iPad on GitHub", destination: URL(string: "https://github.com/Doctordefector/Lyrenne-iPad")!)
+                    Link("Lyrenne for iPad and iPhone on GitHub", destination: URL(string: "https://github.com/Doctordefector/Lyrenne-iPad")!)
                     Link("Made by Andrei with love <3", destination: URL(string: "https://github.com/Doctordefector")!)
                 } header: { header("About") } footer: {
                     Text("Free and open source (GPL-3.0). Set in Plus Jakarta Sans, under the SIL Open Font License.")
@@ -103,7 +103,7 @@ struct SettingsSheet: View {
             .confirmationDialog("Sign out of YouTube Music?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { session.signOut() }
             } message: {
-                Text("Downloads stay on this iPad.")
+                Text("Downloads stay on this \(deviceName).")
             }
         }
         .presentationBackground(Color.lySurface)

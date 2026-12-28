@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -50,6 +50,8 @@ struct HomeView: View {
     @Environment(Session.self) private var session
     @State private var showMix = false
     @State private var showLogin = false
+    @State private var showSettings = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         ScrollView {
@@ -66,9 +68,10 @@ struct HomeView: View {
             .padding(.vertical, 20)
         }
         .scrollIndicators(.hidden)
-        .background(Color.lyBackground)
+        .glowPage()
         .refreshable { await feed.load() }
         .sheet(isPresented: $showMix) { MixSheet() }
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
         .signInSheet(isPresented: $showLogin)
         .task {
             // LYRENNE_MIX=Balanced (a blend's name): open Mix and build one (CI screenshots)
@@ -99,12 +102,22 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            Text(greeting).lyrenneType(.display).foregroundStyle(Color.lyOnSurface).lineLimit(1).minimumScaleFactor(0.7)
+            Text(greeting).lyrenneType(sizeClass == .compact ? .headline : .display).foregroundStyle(Color.lyOnSurface).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 12)
             // Signed in, the account lives in Settings (the lyre); signed out, a way in
             if !session.signedIn {
                 Button("Sign in", systemImage: "person.crop.circle") { showLogin = true }
-                    .buttonStyle(.lySecondary)
+                    .buttonStyle(LyrenneButtonStyle(kind: .secondary, compact: sizeClass == .compact))
+            }
+            // No rail on an iPhone or a narrow split, so Settings opens from here
+            if sizeClass == .compact {
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.gold)
+                        .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12) // the icon, not its touch area, lines up with the gutter
+                .accessibilityLabel("Settings")
             }
         }
         .padding(.horizontal, LyrenneTokens.gutter)
@@ -128,13 +141,13 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: LyrenneTokens.sectionGap) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 ForEach(0..<8, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile).fill(Color.lyContainer).frame(height: 60).shimmer()
+                    RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile).fill(Color.lyGlass).frame(height: 60).shimmer()
                 }
             }
             .padding(.horizontal, LyrenneTokens.gutter)
             ForEach(0..<2, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 12) {
-                    Capsule().fill(Color.lyContainerHigh).frame(width: 180, height: 18).padding(.horizontal, LyrenneTokens.gutter).shimmer()
+                    Capsule().fill(Color.lyGlassHigh).frame(width: 180, height: 18).padding(.horizontal, LyrenneTokens.gutter).shimmer()
                     ScrollView(.horizontal) {
                         HStack(spacing: LyrenneTokens.shelfGap) { ForEach(0..<4, id: \.self) { _ in SkeletonCard() } }
                             .padding(.horizontal, LyrenneTokens.gutter)
@@ -281,7 +294,7 @@ struct RoundIconButton: View {
             Image(systemName: icon).font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color.gold)
                 .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
-                .background(Color.lyContainerHigh, in: .circle)
+                .background(Color.lyGlassHigh, in: .circle)
                 .overlay(Circle().strokeBorder(Color.gold.opacity(0.32), lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -290,7 +303,7 @@ struct RoundIconButton: View {
 }
 
 /// The art-tint gradient behind a collection's header: the cover's hue at the top, fading into the
-/// page over 360 below the bar, and moving up with the header as it scrolls away
+/// page's glow over 360 below the bar, and moving up with the header as it scrolls away
 struct CollectionBackdrop: View {
     let tint: Color
     /// The header's top, relative to where it rests; negative once scrolled
@@ -298,8 +311,8 @@ struct CollectionBackdrop: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.lyBackground
-            LinearGradient(colors: [tint, tint.opacity(0.55), Color.lyBackground], startPoint: .top, endPoint: .bottom)
+            GlowBackground()
+            LinearGradient(colors: [tint, tint.opacity(0.55), tint.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 360 + 100) // 100: about the status and navigation bars above the header
                 .offset(y: min(0, offset))
                 .id(tint)

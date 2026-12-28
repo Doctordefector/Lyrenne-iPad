@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import AVFoundation
 import MediaPlayer
@@ -7,7 +7,7 @@ import Observation
 import UIKit
 import LyrenneCore
 
-/// The iPad counterpart of desktop's DesktopPlayer: one queue, AVPlayer instead of VLC,
+/// The iPad and iPhone counterpart of desktop's DesktopPlayer: one queue, AVPlayer instead of VLC,
 /// and the lock screen / Control Center instead of the tray and media keys.
 @MainActor @Observable
 final class Player {
@@ -37,6 +37,31 @@ final class Player {
     private var statusObservation: NSKeyValueObservation?
     /// Counts what is actually heard of the playing song (half of it or four minutes is a listen)
     @ObservationIgnored private var listens = ListenTracker()
+
+    /// The file of the playing song, once it is loaded
+    @ObservationIgnored private var playingFile: URL?
+    @ObservationIgnored private var curve: LoudnessCurve?
+    @ObservationIgnored private var curveFile: URL?
+    @ObservationIgnored private var curveWork: Task<LoudnessCurve?, Never>?
+
+    /// How strongly the music plays right now, 0 to 1, for the glow; nil until it is known. Worked
+    /// out from the song's file the first time something on screen asks, so a song heard with the
+    /// screen off is never read. Hour-long mixes are left out.
+    var level: Double? {
+        guard let file = playingFile, (current?.seconds ?? 0) < 1200 else { return nil }
+        if curveFile != file {
+            curveFile = file
+            curve = nil
+            curveWork?.cancel()
+            let work = Task.detached(priority: .utility) { await LoudnessReader.read(file) }
+            curveWork = work
+            Task {
+                let found = await work.value
+                if curveFile == file { curve = found }
+            }
+        }
+        return curve?.level(at: av.currentTime().seconds)
+    }
 
     init() {
         Task.detached(priority: .background) { LyricsCache.shared.prune() }
@@ -138,7 +163,7 @@ final class Player {
         if repeatMode == .one { seek(0); av.play() } else { next() }
     }
 
-    /// [song] was really listened to. This iPad remembers it, which is what Mix reads, and when
+    /// [song] was really listened to. This device remembers it, which is what Mix reads, and when
     /// "Count plays on YouTube" is on the account's history is told, once: see PlayReporter for
     /// the rules, which are the reporter's to keep and not this call's.
     private func listened(_ song: Song) {
@@ -167,6 +192,7 @@ final class Player {
         // pressed while the next one loaded resumed the old song, and its position kept
         // reporting into the new song's time and lyrics
         av.replaceCurrentItem(with: nil)
+        playingFile = nil
         time = 0; duration = 0; lyrics = []; error = nil; artwork = nil
         lyricsOffset = LyricsTweaks.offset(song.id)
         // The user's own lyrics show at once and skip the lookup
@@ -191,6 +217,7 @@ final class Player {
                 }
                 try? AVAudioSession.sharedInstance().setActive(true)
                 av.replaceCurrentItem(with: AVPlayerItem(url: url))
+                playingFile = url
                 av.play()
                 updateNowPlaying()
                 prefetchNext()

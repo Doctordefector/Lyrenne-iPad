@@ -1,6 +1,6 @@
-# Lyrenne for iPad
+# Lyrenne for iPad and iPhone
 
-A personal, sideloaded iPad port of [Lyrenne](https://github.com/Doctordefector/Lyrenne), the
+A personal, sideloaded iPad and iPhone port of [Lyrenne](https://github.com/Doctordefector/Lyrenne), the
 YouTube Music desktop player. SwiftUI + AVPlayer, built with [xtool](https://github.com/xtool-org/xtool).
 
 Ported from Lyrenne `81ac0ac` (2026-10-25).
@@ -35,9 +35,10 @@ Made by Andrei ([Doctordefector](https://github.com/Doctordefector)) with love <
 - Keeps playing in the background and with the screen locked; lock screen / Control Center controls with artwork
 - Listen Together (guest): join a room started in desktop or Android Lyrenne with its code; the
   host's songs, play/pause and seeks follow here. Hosting from the iPad is not built
-- iPad only. The Lyrenne look (`docs/LYRENNE_LOOK.md`, shared with Android): a rail, browsing, and
+- iPad and iPhone, iOS 17 or newer. An iPhone gets the narrow layout (bottom bar, floating mini player, the player as a sheet), upright only.
+  The Lyrenne look (`docs/LYRENNE_LOOK.md`, shared with Android): a rail, browsing, and
   Now Playing as a permanent pane over a backdrop tinted by the cover; a bottom bar and floating mini
-  player in narrow splits. Bronze and gold, Plus Jakarta Sans (SIL OFL, `Sources/Lyrenne/Resources/Fonts`)
+  player on an iPhone and in narrow splits. The cover's colours glow softly behind every page and swell with the music; still while paused, in Low Power Mode and under Reduce Motion. Bronze and gold, Plus Jakarta Sans (SIL OFL, `Sources/Lyrenne/Resources/Fonts`)
 
 Left out on purpose: Discord, Last.fm, hosting a Listen Together room, equalizer, crossfade.
 
@@ -45,13 +46,13 @@ Left out on purpose: Discord, Last.fm, hosting a Listen Together room, equalizer
 
 | Path | What |
 |------|------|
-| `Sources/LyrenneCore/` | Foundation only, no UI, builds on Linux too. `InnerTube.swift` (search, radio, stream URLs), `Browse.swift` (home, artist pages, search filters, suggestions), `Account.swift` (signed-in calls, session refresh), `Downloads.swift` (fetching audio, offline files), `Lyrics.swift` (the lyrics sources and their formats), `LyricsSource.swift` (which answer wins, the kept lyrics), `Romanize.swift` (romanized lyrics: the system's Japanese tokenizer and transliteration, Korean by hand), `ListenTogether.swift` (guest client, hand-rolled protobuf for desktop's `listentogether.proto`), `PlayReport.swift` (what counts as a listen, and reporting one to YouTube), `Mix.swift` (the pure mix builder), `MixMaker.swift` (what a mix is made from, saving it, and the log of songs heard here) |
-| `Sources/Lyrenne/` | The iPad app: `Player.swift` (queue, AVPlayer, lock screen), `Library.swift` (sign-in, Keychain, library, playlists), `LyricsTweaks.swift` (per-song lyrics timing and edits, in UserDefaults), `DownloadsView.swift`, `TogetherView.swift` (Listen Together room), `Browse.swift` (home, shelves, artist page), `MixView.swift` (the Mix sheet), `LyrenneApp.swift` (layout, search, now playing, lyrics). Every file that needs UIKit is wrapped in `#if canImport(UIKit)`, so off iOS the target is empty and `swift test` can build the package; a new app file needs the same two lines |
+| `Sources/LyrenneCore/` | Foundation only, no UI, builds on Linux too. `InnerTube.swift` (search, radio, stream URLs), `Browse.swift` (home, artist pages, search filters, suggestions), `Account.swift` (signed-in calls, session refresh), `Downloads.swift` (fetching audio, offline files), `Lyrics.swift` (the lyrics sources and their formats), `LyricsSource.swift` (which answer wins, the kept lyrics), `Loudness.swift` (how strongly a song plays, moment by moment), `Romanize.swift` (romanized lyrics: the system's Japanese tokenizer and transliteration, Korean by hand), `ListenTogether.swift` (guest client, hand-rolled protobuf for desktop's `listentogether.proto`), `PlayReport.swift` (what counts as a listen, and reporting one to YouTube), `Mix.swift` (the pure mix builder), `MixMaker.swift` (what a mix is made from, saving it, and the log of songs heard here) |
+| `Sources/Lyrenne/` | The app: `Glow.swift` (the glow behind every page and in the glass over it, and the reader behind `LoudnessCurve`), `Player.swift` (queue, AVPlayer, lock screen), `Library.swift` (sign-in, Keychain, library, playlists), `LyricsTweaks.swift` (per-song lyrics timing and edits, in UserDefaults), `DownloadsView.swift`, `TogetherView.swift` (Listen Together room), `Browse.swift` (home, shelves, artist page), `MixView.swift` (the Mix sheet), `LyrenneApp.swift` (layout, search, now playing, lyrics). Every file that needs UIKit is wrapped in `#if canImport(UIKit)`, so off iOS the target is empty and `swift test` can build the package; a new app file needs the same two lines |
 | `Sources/lyrenne-check/` | Live end-to-end check of the core: search, radio, lyrics, per-client stream report, download, 500-song playlist paging, the player script's signature timestamp, a signed-out mix; with `LYRENNE_COOKIE` set, the library, the account's history and a mix from it too |
 | `Tests/LyrenneCoreTests/` | `swift test`: the rules of Mix and of counting plays, offline, with YouTube stood in for. Runs on Linux and on CI's Mac |
-| `Info.plist` | Merged by xtool: iPad-only family, background audio |
+| `Info.plist` | Merged by xtool: iPhone and iPad, iPhone upright only, launch screen (without it an iPhone letterboxes the app), background audio |
 | `Resources/AppIcon.png` | App icon, desktop's lyre (`icon-small.svg`) full-bleed at 1024 px |
-| `.github/workflows/ipa.yml` | Builds the unsigned `.ipa`, and runs the app on an iPad simulator with screenshots |
+| `.github/workflows/ipa.yml` | Builds the unsigned `.ipa`, and runs the app on iPad and iPhone 15 Pro simulators with screenshots |
 
 ## Sign-in
 
@@ -163,6 +164,19 @@ The iPad only joins: it sends `join_room`, follows `sync_playback` / `sync_state
 `buffer_ready` once the host's song has loaded so the host can start everyone together.
 `lyrenne-check` decodes a sample message and, on macOS, joins a made-up room and expects the
 server's "Room not found" (Linux Foundation has no WebSockets, so that part is skipped there).
+
+## The glow
+
+`GlowBackground` draws the cover's hues as three slow lights. Every page, the rail, the tab bar and the player card draw
+their own part of that one glow (positions are the window's), over a solid page colour, with their tint on top. That is what
+makes the bars look like frosted glass without blurring anything, and why a list under the card never shows through.
+
+- **The music comes from the file, not from a tap on the audio.** Songs always play from a file here, so `LoudnessReader` decodes it
+  once, at utility priority, the first time something on screen asks, into 30 numbers a second (`LoudnessCurve`). Drawing then
+  looks one up by position. A song heard with the screen off is never read. Over 20 minutes: a slow breath instead.
+- **One clock** (`Glow`), stepped by whoever draws, 15 frames a second for pages and 30 for the player. Nothing runs while paused,
+  in the background, in Low Power Mode, under Reduce Motion, or behind the player and the lyrics.
+- Text over it holds 4.5:1 for any cover: the numbers are Android's, whose `GlowContrastTest` checks them.
 
 ## CI and the simulator
 

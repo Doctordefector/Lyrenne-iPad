@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -15,6 +15,7 @@ struct LyrenneApp: App {
     @State private var nav = Nav()
     @State private var mix = MixStore()
     @State private var palettes = Palettes()
+    @State private var glow = Glow()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -42,6 +43,8 @@ struct LyrenneApp: App {
                 .environment(nav)
                 .environment(mix)
                 .environment(palettes)
+                .environment(glow)
+                .onAppear { glow.player = player }
                 .font(LyrenneType.body.font)
                 .foregroundStyle(Color.lyOnSurface)
                 .preferredColorScheme(.dark)

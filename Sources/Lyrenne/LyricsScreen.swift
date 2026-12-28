@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -55,7 +55,7 @@ struct FullLyricsView: View {
     private var lyricsType: LyrenneType { sizeClass == .compact ? .lyricsPhone : .lyricsTablet }
 
     private func topBar(synced: Bool, foreign: Bool, hasLyrics: Bool) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: sizeClass == .compact ? 8 : 14) {
             if let song = player.current {
                 SongArt(song: song)
                     .heroArt(art, enabled: !reduceMotion)
@@ -67,27 +67,57 @@ struct FullLyricsView: View {
                 }
             }
             Spacer(minLength: 8)
-            if synced {
-                // Gold while moved, so a forgotten offset is noticeable
-                toolButton("timer", label: "Lyrics timing", on: player.lyricsOffset != 0) { showTiming = true }
-                    .popover(isPresented: $showTiming) { LyricsTiming().padding(24).frame(width: 320) }
-            }
-            if foreign {
-                toolButton("character.textbox", label: romanize ? "Hide romanization" : "Show romanization", on: romanize) { romanize.toggle() }
-            }
-            // The user's own lyrics are only given up from the editor, which asks for it by name
-            if player.current != nil, !player.lyricsEdited {
-                toolButton("arrow.clockwise", label: "Look up lyrics again", on: false) { player.revertLyrics() }
-            }
-            toolButton("square.and.pencil", label: hasLyrics ? "Edit lyrics" : "Write lyrics", on: false) {
-                editing = EditedText(text: hasLyrics ? Lyrics.text(player.lyrics) : "")
+            if sizeClass == .compact {
+                // Four tools and the title do not fit across an iPhone: they fold into one menu
+                toolMenu(synced: synced, foreign: foreign, hasLyrics: hasLyrics)
+            } else {
+                tools(synced: synced, foreign: foreign, hasLyrics: hasLyrics)
             }
             toolButton("chevron.down", label: "Close lyrics", on: false, action: close)
         }
-        .padding(.horizontal, 28)
+        .padding(.leading, sizeClass == .compact ? 20 : 28)
+        .padding(.trailing, sizeClass == .compact ? 8 : 28)
         .padding(.top, 12)
         .padding(.bottom, 4)
     }
+
+    @ViewBuilder private func tools(synced: Bool, foreign: Bool, hasLyrics: Bool) -> some View {
+        if synced {
+            // Gold while moved, so a forgotten offset is noticeable
+            toolButton("timer", label: "Lyrics timing", on: player.lyricsOffset != 0) { showTiming = true }
+                .popover(isPresented: $showTiming) { LyricsTiming().padding(24).frame(width: 320) }
+        }
+        if foreign {
+            toolButton("character.textbox", label: romanize ? "Hide romanization" : "Show romanization", on: romanize) { romanize.toggle() }
+        }
+        // The user's own lyrics are only given up from the editor, which asks for it by name
+        if player.current != nil, !player.lyricsEdited {
+            toolButton("arrow.clockwise", label: "Look up lyrics again", on: false) { player.revertLyrics() }
+        }
+        toolButton("square.and.pencil", label: hasLyrics ? "Edit lyrics" : "Write lyrics", on: false) { edit(hasLyrics) }
+    }
+
+    private func toolMenu(synced: Bool, foreign: Bool, hasLyrics: Bool) -> some View {
+        Menu {
+            if synced { Button("Lyrics timing", systemImage: "timer") { showTiming = true } }
+            if foreign { Toggle("Show how lyrics read", systemImage: "character.textbox", isOn: $romanize) }
+            if player.current != nil, !player.lyricsEdited {
+                Button("Look up again", systemImage: "arrow.clockwise") { player.revertLyrics() }
+            }
+            Button(hasLyrics ? "Edit lyrics" : "Write lyrics", systemImage: "square.and.pencil") { edit(hasLyrics) }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(player.lyricsOffset != 0 ? Color.gold : Color.lyOnSurface)
+                .frame(width: LyrenneTokens.touch, height: LyrenneTokens.touch)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Lyrics tools")
+        .popover(isPresented: $showTiming) {
+            LyricsTiming().padding(24).frame(width: 320).presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func edit(_ hasLyrics: Bool) { editing = EditedText(text: hasLyrics ? Lyrics.text(player.lyrics) : "") }
 
     private func toolButton(_ icon: String, label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

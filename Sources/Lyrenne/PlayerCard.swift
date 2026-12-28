@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -48,7 +48,7 @@ struct PlayerCard: View {
             Group {
                 if folded { ticker(song) } else { card(song) }
             }
-            .background(palette.dock)
+            .background { GlowBackground(tint: palette.dock.opacity(0.45), sheen: true) }
             .clipShape(.rect(cornerRadius: folded ? 22 : LyrenneTokens.radiusSheet))
             .animation(LyrenneTokens.tintFade, value: palette)
             .animation(.snappy, value: folded)
@@ -66,7 +66,7 @@ struct PlayerCard: View {
                     .clipShape(.rect(cornerRadius: LyrenneTokens.radiusSmall))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title).lyrenneType(.titleM).foregroundStyle(Color.lyOnSurface).lineLimit(1)
-                    Text(song.artist).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurface.opacity(0.6)).lineLimit(1)
+                    Text(song.artist).lyrenneType(.secondary).foregroundStyle(Color.lyOnSurface.opacity(0.8)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if session.signedIn {

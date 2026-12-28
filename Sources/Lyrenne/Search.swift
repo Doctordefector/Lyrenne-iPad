@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -33,7 +33,7 @@ struct SearchView: View {
                 idle
             }
         }
-        .background(Color.lyBackground)
+        .glowPage()
         .onChange(of: filter) { if !searched.isEmpty { Task { await search(searched) } } }
         .task(id: query) {
             suggestions = []
@@ -72,7 +72,7 @@ struct SearchView: View {
         }
         .padding(.leading, 18).padding(.trailing, 8)
         .frame(height: 52)
-        .background(Color.lyContainerHigh, in: .rect(cornerRadius: LyrenneTokens.radiusField))
+        .background(Color.lyGlassHigh, in: .rect(cornerRadius: LyrenneTokens.radiusField))
         .contentShape(.rect)
         .onTapGesture { typing = true }
         .padding(.horizontal, LyrenneTokens.gutter)

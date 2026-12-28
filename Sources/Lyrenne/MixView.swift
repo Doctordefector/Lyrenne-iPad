@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -155,7 +155,7 @@ struct MixSheet: View {
         Toggle(isOn: $reportPlays) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Count plays on YouTube").font(.subheadline.weight(.semibold))
-                Text("Songs you finish here join your YouTube Music history, so mixes and recommendations learn from this iPad as well as your phone")
+                Text("Songs you finish here join your YouTube Music history, so mixes and recommendations learn from this \(deviceName) as well as your other devices")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -164,22 +164,41 @@ struct MixSheet: View {
     }
 
     private var actions: some View {
-        HStack {
+        Group {
             if let mix = store.mix, !store.building {
-                Button("Another", systemImage: "arrow.triangle.2.circlepath") { make() }.disabled(store.saving != nil)
-                Button(store.saved != nil ? "Saved" : "Save as playlist", systemImage: store.saved != nil ? "checkmark" : "text.badge.plus") { store.save(into: library) }
-                    .disabled(!session.signedIn || store.saved != nil || store.saving != nil)
-                Spacer()
-                Button("Play", systemImage: "play.fill") { play(mix, at: 0) }
-                    .buttonStyle(.lyPrimary)
+                // One row where it fits; on an iPhone Play goes on a row of its own
+                ViewThatFits(in: .horizontal) {
+                    HStack { another; save; Spacer(); playButton(mix) }
+                    VStack(spacing: 10) {
+                        playButton(mix)
+                        HStack { another; Spacer(minLength: 8); save }.buttonStyle(.lySecondaryCompact)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             } else {
-                Spacer()
-                Button("Make a mix", systemImage: "sparkles") { make() }
-                    .buttonStyle(.lyPrimary)
-                    .disabled(store.building)
+                HStack {
+                    Spacer()
+                    Button("Make a mix", systemImage: "sparkles") { make() }
+                        .buttonStyle(.lyPrimary)
+                        .disabled(store.building)
+                }
             }
         }
         .buttonStyle(.lySecondary)
+    }
+
+    private var another: some View {
+        Button("Another", systemImage: "arrow.triangle.2.circlepath") { make() }.disabled(store.saving != nil).fixedSize()
+    }
+
+    private var save: some View {
+        Button(store.saved != nil ? "Saved" : "Save as playlist", systemImage: store.saved != nil ? "checkmark" : "text.badge.plus") { store.save(into: library) }
+            .disabled(!session.signedIn || store.saved != nil || store.saving != nil)
+            .fixedSize()
+    }
+
+    private func playButton(_ mix: Mix) -> some View {
+        Button("Play", systemImage: "play.fill") { play(mix, at: 0) }.buttonStyle(.lyPrimary).fixedSize()
     }
 
     private func make() { store.make(liked: library.songs[Playlist.likedSongs.id]) }

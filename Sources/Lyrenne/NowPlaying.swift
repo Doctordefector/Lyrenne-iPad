@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -47,7 +47,10 @@ struct NowPlayingView: View {
             Backdrop(palette: palette, playing: player.isPlaying, visible: !showLyrics)
             if let song = player.current {
                 GeometryReader { g in
-                    let side = max(160, min(g.size.width - 56, 520, g.size.height * 0.36)) // room for the lyrics card in landscape
+                    // Room for the lyrics card in landscape. An iPhone is tall enough for a bigger
+                    // cover with the top of the card still showing under the buttons
+                    let tall = g.size.height > g.size.width * 1.6
+                    let side = max(160, min(g.size.width - 56, 520, g.size.height * (tall ? 0.44 : 0.36)))
                     ScrollView {
                         VStack(spacing: 22) {
                             topBar(song)
@@ -502,7 +505,7 @@ struct QueueColumn: View {
             SectionTitle("Up next").padding(.top, 24)
             QueueView()
         }
-        .background(Color.lySurface)
+        .background { GlowBackground(tint: Color.lySurface.opacity(0.45)).ignoresSafeArea() }
     }
 }
 

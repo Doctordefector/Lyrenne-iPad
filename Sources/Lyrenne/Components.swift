@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -30,18 +30,21 @@ struct SongArt: View {
     }
 }
 
-/// Three gold bars bouncing beside the playing song; still while paused or under Reduce Motion
+/// Three gold bars moving with the music beside the playing song; at rest while paused, in Low
+/// Power Mode or under Reduce Motion
 struct Equalizer: View {
     let playing: Bool
+    @Environment(Glow.self) private var glow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing || reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
+        let moving = playing && !reduceMotion && !glow.lowPower
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { context in
+            let now = glow.sample(context.date)
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(0..<3, id: \.self) { i in
                     Capsule().fill(Color.gold)
-                        .frame(width: 3, height: playing && !reduceMotion ? Self.height(t, i) : Self.rest[i])
+                        .frame(width: 3, height: moving ? Self.height(now, i) : Self.rest[i])
                 }
             }
             .frame(width: 15, height: 14, alignment: .bottom)
@@ -51,12 +54,11 @@ struct Equalizer: View {
 
     private static let rest: [CGFloat] = [8, 13, 6]
 
-    /// Each bar bounces at its own speed
-    private static func height(_ t: Double, _ i: Int) -> CGFloat {
+    /// Each bar moves at its own speed, and higher the harder the music plays
+    private static func height(_ now: (time: Double, energy: Double), _ i: Int) -> CGFloat {
         let bar = Double(i)
-        let speed: Double = 4.3 + bar * 1.7
-        let wave: Double = sin(t * speed + bar * 1.1)
-        return CGFloat(4 + 10 * abs(wave))
+        let wave: Double = 0.5 + 0.5 * sin(now.time * (5.1 + 1.3 * bar) + bar * 1.9)
+        return CGFloat(3 + (4 + 7 * now.energy) * wave)
     }
 }
 
@@ -159,21 +161,23 @@ struct ItemCard: View {
 struct QuickTile: View {
     let item: Item
     @Environment(Player.self) private var player
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let playing = item.song != nil && player.current?.id == item.id
         HStack(spacing: 10) {
             Cover(url: sized(item.thumbnail, 160), icon: item.isArtist ? "person.fill" : "music.note")
                 .frame(width: 52, height: 52)
+                // Over the art, not after the title: on an iPhone the title needs every point
+                .overlay { if playing { Color.black.opacity(0.45); Equalizer(playing: player.isPlaying) } }
                 .clipShape(item.shape(LyrenneTokens.radiusSmall))
                 .padding(.leading, 4)
-            Text(item.title).lyrenneType(.titleM).lineLimit(2)
+            Text(item.title).lyrenneType(sizeClass == .compact ? .secondary : .titleM).lineLimit(2)
                 .foregroundStyle(playing ? Color.gold : Color.lyOnSurface)
             Spacer(minLength: 0)
-            if playing { Equalizer(playing: player.isPlaying).padding(.trailing, 10) }
         }
         .frame(height: 60)
-        .background(Color.lyContainer, in: .rect(cornerRadius: LyrenneTokens.radiusTile))
+        .background(Color.lyGlass, in: .rect(cornerRadius: LyrenneTokens.radiusTile))
         .contentShape(.rect)
     }
 }
@@ -182,10 +186,10 @@ struct QuickTile: View {
 struct SkeletonCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile).fill(Color.lyContainerHigh)
+            RoundedRectangle(cornerRadius: LyrenneTokens.radiusTile).fill(Color.lyGlassHigh)
                 .frame(width: LyrenneTokens.tileWidth, height: LyrenneTokens.tileWidth)
-            Capsule().fill(Color.lyContainerHigh).frame(width: 120, height: 12)
-            Capsule().fill(Color.lyContainerHigh.opacity(0.7)).frame(width: 80, height: 10)
+            Capsule().fill(Color.lyGlassHigh).frame(width: 120, height: 12)
+            Capsule().fill(Color.lyGlassHigh.opacity(0.7)).frame(width: 80, height: 10)
         }
         .shimmer()
     }

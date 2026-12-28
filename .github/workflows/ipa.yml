@@ -1,6 +1,6 @@
 # Builds an unsigned Lyrenne.ipa on a GitHub macOS runner, which already has Xcode,
 # so nobody needs a Mac or Xcode.xip. Sideloadly/AltStore sign it when installing.
-# Also runs the app in an iPad simulator and uploads screenshots, to see it working.
+# Also runs the app in iPad and iPhone 15 Pro simulators and uploads screenshots, to see it working.
 name: Build IPA
 
 on:
@@ -179,4 +179,89 @@ jobs:
         if: always()
         with:
           name: simulator-screenshots
+          path: shots/
+
+  # The narrow layout on the phone Lyrenne is first used on: 393 x 852 points, Dynamic Island
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xtool
+        run: |
+          if [ -n "$XTOOL_RELEASE" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/xtool.zip" "https://github.com/xtool-org/xtool/releases/download/$XTOOL_RELEASE/xtool.app.zip"
+            unzip -q "$RUNNER_TEMP/xtool.zip" -d "$RUNNER_TEMP/xtool"
+            # The command line tool, where Homebrew's cask links it from. Contents/MacOS/xtool is
+            # the app itself, which opens a window and never returns
+            echo "$RUNNER_TEMP/xtool/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
+          else
+            brew install xtool-org/tap/xtool
+          fi
+      - name: xtool version
+        run: xtool --version
+      - name: Build for the simulator
+        run: |
+          xtool dev build --triple arm64-apple-ios-simulator
+          codesign --force --sign - xtool/Lyrenne.app
+          plutil -p xtool/Lyrenne.app/Info.plist
+      - name: Run on an iPhone 15 Pro simulator
+        run: |
+          set -x
+          phone=$(xcrun simctl create "Lyrenne iPhone 15 Pro" "iPhone 15 Pro")
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" xtool/Lyrenne.app
+          mkdir -p shots
+          # Six songs with a beat and a cover each, placed as downloads: YouTube refuses streams to runners
+          data="$(xcrun simctl get_app_container "$phone" com.lyrenne.ipad data)"
+          mkdir -p "$data/Documents" "$data/Library/Application Support/Downloads"
+          python3 - /tmp/beat.wav <<'EOF'
+          import math, struct, sys, wave
+          w = wave.open(sys.argv[1], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(22050)
+          out = bytearray()
+          for i in range(22050 * 90):
+              t = i / 22050
+              v = 0.55 * math.exp(-12 * (t % 0.5)) * math.sin(2 * math.pi * 55 * t) + 0.2 * math.sin(2 * math.pi * 220 * t)
+              out += struct.pack("<hh", int(v * 32000), int(v * 32000))
+          w.writeframes(bytes(out)); w.close()
+          EOF
+          afconvert -f m4af -d aac /tmp/beat.wav /tmp/beat.m4a
+          n=0
+          for title in "Paper Lanterns" "Night Ferry" "Copper Sky" "Slow Signal" "Glasshouse" "Harbour Lights That Never Quite Go Out"; do
+            n=$((n + 1))
+            cp /tmp/beat.m4a "$data/Documents/Demo - $title [demo-beat-$n].m4a"
+            echo "{\"id\":\"demo-beat-$n\",\"title\":\"$title\",\"artist\":\"The Quiet Hours\",\"duration\":\"1:30\",\"thumbnail\":\"https://i.ytimg.com/vi/5NV6Rdv1a3I/mqdefault.jpg\"}" > "$data/Library/Application Support/Downloads/demo-beat-$n.json"
+          done
+          shot() { # name, seconds, then VAR=value pairs for the launch
+            local name=$1 wait=$2; shift 2
+            xcrun simctl terminate "$phone" com.lyrenne.ipad || true
+            env "$@" xcrun simctl launch "$phone" com.lyrenne.ipad
+            sleep "$wait"
+            xcrun simctl io "$phone" screenshot "shots/$name.png"
+          }
+          shot 1-home 12 SIMCTL_CHILD_LYRENNE_TAB=Home
+          shot 2-library-playing 8 SIMCTL_CHILD_LYRENNE_TAB=Downloads SIMCTL_CHILD_LYRENNE_DEMO=downloads
+          sleep 2
+          xcrun simctl io "$phone" screenshot shots/2-library-playing-later.png
+          shot 3-player 10 SIMCTL_CHILD_LYRENNE_TAB=Downloads SIMCTL_CHILD_LYRENNE_DEMO=downloads SIMCTL_CHILD_LYRENNE_PLAYER=1
+          shot 4-lyrics 34 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk Get Lucky" SIMCTL_CHILD_LYRENNE_LYRICS=1
+          shot 5-library 8 SIMCTL_CHILD_LYRENNE_TAB=Library
+          shot 6-search 14 SIMCTL_CHILD_LYRENNE_DEMO="Daft Punk"
+          shot 7-settings 6 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_SETTINGS=1
+          shot 8-mix 25 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_MIX=Balanced
+          shot 9-cover 6 SIMCTL_CHILD_LYRENNE_TAB=Home SIMCTL_CHILD_LYRENNE_COVER=1
+          shot 9-together 6 SIMCTL_CHILD_LYRENNE_TAB=Together
+          # What a playing song costs while a list is on screen
+          shot 2-library-playing 6 SIMCTL_CHILD_LYRENNE_TAB=Downloads SIMCTL_CHILD_LYRENNE_DEMO=downloads
+          pid=$(xcrun simctl spawn "$phone" launchctl list | awk '/com.lyrenne.ipad/ {print $1}')
+          top -l 4 -s 3 -pid "$pid" -stats pid,cpu | tail -1
+          xcrun simctl spawn "$phone" launchctl list | grep -q com.lyrenne.ipad || { echo "app is not running (crashed?)"; exit 1; }
+      - name: Crash logs, if any
+        if: always()
+        run: ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i lyrenne && cat ~/Library/Logs/DiagnosticReports/*Lyrenne* | head -80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
           path: shots/

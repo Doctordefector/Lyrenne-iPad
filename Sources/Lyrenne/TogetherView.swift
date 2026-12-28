@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import LyrenneCore
@@ -100,7 +100,7 @@ final class Room {
 struct TogetherView: View {
     @Environment(Room.self) private var room
     @Environment(Player.self) private var player
-    @AppStorage("togetherName") private var name = "iPad"
+    @AppStorage("togetherName") private var name = deviceName
     @State private var code = ""
     private var canJoin: Bool { !code.trimmingCharacters(in: .whitespaces).isEmpty && !name.isEmpty }
 
@@ -149,9 +149,9 @@ struct TogetherView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listRowBackground(Color.lyContainer)
+        .listRowBackground(Color.lyGlass)
         .scrollContentBackground(.hidden)
-        .background(Color.lyBackground)
+        .glowPage()
         .animation(.default, value: room.status)
     }
 }

@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import CoreText
 import SwiftUI
@@ -209,7 +209,7 @@ struct LyrenneButtonStyle: ButtonStyle {
                 if kind == .primary {
                     Capsule().fill(LinearGradient(colors: [Color.gold, Color(hex: 0xD2A867)], startPoint: .top, endPoint: .bottom))
                 } else {
-                    Capsule().fill(Color.lyContainerHigh)
+                    Capsule().fill(Color.lyGlassHigh)
                         .overlay(Capsule().strokeBorder(Color.gold.opacity(0.32), lineWidth: 1))
                 }
             }
@@ -263,7 +263,7 @@ struct Segmented<Value: Hashable>: View {
             }
         }
         .padding(4)
-        .background(Color.lyContainer, in: .capsule)
+        .background(Color.lyGlass, in: .capsule)
         .overlay(Capsule().strokeBorder(Color.lyOutlineVariant, lineWidth: 1))
     }
 }
@@ -284,7 +284,7 @@ struct Pill: View {
             .padding(.horizontal, 16)
             .frame(height: 36)
             .foregroundStyle(selected ? Color.gold : Color.lyOnSurface)
-            .background(selected ? Color.lyPrimaryContainer : Color.lyContainer, in: .capsule)
+            .background(selected ? Color.lyPrimaryContainer : Color.lyGlass, in: .capsule)
             .padding(.vertical, 6) // a 48 point target around a 36 point pill
             .contentShape(.rect)
         }

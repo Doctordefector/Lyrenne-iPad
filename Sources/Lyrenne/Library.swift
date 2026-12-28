@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import PhotosUI
 import Security
@@ -274,7 +274,7 @@ struct LibraryView: View {
             case .downloads: DownloadsView()
             }
         }
-        .background(Color.lyBackground)
+        .glowPage()
         .newPlaylistAlert(isPresented: $naming, name: $newName) { await library.create($0, with: nil) }
         .signInSheet(isPresented: $showLogin)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -284,7 +284,7 @@ struct LibraryView: View {
         HStack {
             Text("Library").lyrenneType(.headline).foregroundStyle(Color.lyOnSurface)
             Spacer()
-            // No rail on a narrow split, so Settings opens from here
+            // No rail on an iPhone or a narrow split, so Settings opens from here
             if sizeClass == .compact {
                 Button { showSettings = true } label: {
                     Image(systemName: "gearshape").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.gold)
@@ -343,7 +343,7 @@ struct LibraryView: View {
                     }
                     .padding(.horizontal, 16).frame(height: 36)
                     .foregroundStyle(Color.lyOnSurface)
-                    .background(Color.lyContainer, in: .capsule)
+                    .background(Color.lyGlass, in: .capsule)
                     .padding(.vertical, 6)
                 }
             }
@@ -419,7 +419,7 @@ extension View {
     }
 
     func libraryList() -> some View {
-        listStyle(.plain).scrollContentBackground(.hidden).background(Color.lyBackground)
+        listStyle(.plain).scrollContentBackground(.hidden)
     }
 
     /// Asks for a playlist's name, then hands it to [create]

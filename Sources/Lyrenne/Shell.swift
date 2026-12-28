@@ -1,5 +1,5 @@
-// The app is iPad only. Anywhere else (swift test on a Mac or on Linux) this file is empty, so
-// the package still builds there and the core tests can run.
+// The app runs on iPad and iPhone only. Anywhere else (swift test on a Mac or on Linux) this file
+// is empty, so the package still builds there and the core tests can run.
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
@@ -7,7 +7,7 @@ import LyrenneCore
 
 /// The navigation shell. Regular width (an iPad full screen or most splits): a 72 point rail, the
 /// browsing column, and Now Playing as a permanent right pane at 40%, with the queue as a third
-/// column from 1200 points when browsing still keeps 440. Compact width (Slide Over, narrow splits): a bottom bar, the
+/// column from 1200 points when browsing still keeps 440. Compact width (an iPhone, Slide Over, narrow splits): a bottom bar, the
 /// floating mini player dock above it, and Now Playing as a sheet from the dock.
 struct ContentView: View {
     // LYRENNE_TAB picks the starting tab (CI screenshots); otherwise Home, or Search for LYRENNE_DEMO
@@ -16,6 +16,7 @@ struct ContentView: View {
     @Environment(Nav.self) private var nav
     @Environment(Player.self) private var player
     @Environment(Palettes.self) private var palettes
+    @Environment(Glow.self) private var glow
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showPlayer = false
@@ -33,7 +34,9 @@ struct ContentView: View {
             // would be left a 350 point browsing column; it waits until browsing keeps 440
             let queueColumn = g.size.width >= 1200 && g.size.width - LyrenneTokens.railWidth - pane - 300 >= 440
             ZStack {
-                Color.lyBackground.ignoresSafeArea()
+                Color.lyBackground
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { glow.page = $0 }
+                    .ignoresSafeArea()
                 if wide {
                     HStack(spacing: 0) {
                         Rail(tab: tab, select: select) { showSettings = true }
@@ -55,7 +58,7 @@ struct ContentView: View {
                 }
                 if !wide && showPlayer {
                     NowPlayingView(art: art, showLyrics: $showLyrics, close: closePlayer)
-                        .clipShape(.rect(cornerRadius: sheetDrag > 0 ? LyrenneTokens.radiusSheet : 0))
+                        .clipShape(SheetShape(radius: sheetDrag > 0 ? LyrenneTokens.radiusSheet : 0, insets: g.safeAreaInsets))
                         .offset(y: sheetDrag)
                         .simultaneousGesture(dismissDrag(height: g.size.height))
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom))
@@ -69,6 +72,8 @@ struct ContentView: View {
                     .zIndex(2)
                 }
             }
+            // Nobody sees the pages under the player or the lyrics, so their glow stops
+            .onChange(of: showLyrics || (!wide && showPlayer && sheetDrag == 0)) { _, hidden in glow.covered = hidden }
         }
         .task(id: player.current?.thumbnail) { await palettes.load(player.current?.thumbnail) }
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -82,6 +87,12 @@ struct ContentView: View {
                     print("landscape refused: \(error.localizedDescription)")
                 }
             }
+        }
+        .task {
+            // LYRENNE_PLAYER=1: open the player sheet once a song is up (CI screenshots)
+            guard ProcessInfo.processInfo.environment["LYRENNE_PLAYER"] != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            openPlayer()
         }
         .task {
             // LYRENNE_LYRICS=1: open full-screen lyrics once the demo song is up (CI screenshots)
@@ -101,7 +112,7 @@ struct ContentView: View {
                 .navigationDestination(for: Item.self) { ItemPage(item: $0) }
                 .navigationDestination(for: Screen.self) { screen in
                     switch screen {
-                    case .downloads: DownloadsView().navigationTitle("Downloads")
+                    case .downloads: DownloadsView().glowPage().navigationTitle("Downloads")
                     case .together: TogetherView().navigationTitle("Listen Together")
                     }
                 }
@@ -168,7 +179,7 @@ struct RootPage<Content: View>: View {
                 .padding(.top, 16)
             content
         }
-        .background(Color.lyBackground)
+        .glowPage()
     }
 }
 
@@ -229,7 +240,7 @@ struct Rail: View {
                     .fill(Color.gold)
                     .frame(width: 34, height: 34)
                     .frame(width: 56, height: 56)
-                    .background(Color.lyContainer, in: .circle)
+                    .background(Color.lyGlassHigh, in: .circle)
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
@@ -243,7 +254,7 @@ struct Rail: View {
                 .padding(.bottom, 16)
         }
         .frame(width: LyrenneTokens.railWidth)
-        .background(Color.lyContainerLow.ignoresSafeArea())
+        .background { GlowBackground(tint: Color.black.opacity(0.22)).ignoresSafeArea() }
     }
 }
 
@@ -260,7 +271,7 @@ struct BottomBar: View {
             }
         }
         .frame(height: LyrenneTokens.barHeight)
-        .background(Color.lyContainerLow.opacity(0.94).ignoresSafeArea(edges: .bottom))
+        .background { GlowBackground(tint: Color.lyContainerLow.opacity(0.45), sheen: true).ignoresSafeArea(edges: .bottom) }
     }
 }
 
