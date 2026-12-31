@@ -226,6 +226,12 @@ public enum InnerTube {
     /// A visitor id to send in place of the app's own; nil inside asks as someone new
     struct Visitor { let id: String? }
 
+    /// An id for someone YouTube has not seen, nil when it can't be asked
+    private static func newVisitor() async -> String? {
+        let json = try? await send("visitor_id", client: webRemix, body: [:], auth: false, onBehalfOf: nil, visitor: Visitor(id: nil))
+        return (json?["responseContext"] as? [String: Any])?["visitorData"] as? String
+    }
+
     /// The visitor streams are asked for as: signed out and apart from `visitorData`, which can
     /// come from an answer to the account.
     private actor StreamVisitor {
@@ -236,8 +242,8 @@ public enum InnerTube {
         /// The old one stays when YouTube can't be asked.
         func id(replacing old: String?) async -> String? {
             if id == nil || id == old {
-                let json = try? await InnerTube.send("visitor_id", client: InnerTube.webRemix, body: [:], auth: false, onBehalfOf: nil, visitor: Visitor(id: nil))
-                id = (json?["responseContext"] as? [String: Any])?["visitorData"] as? String ?? id
+                let new = await InnerTube.newVisitor()
+                id = new ?? id
             }
             return id
         }
