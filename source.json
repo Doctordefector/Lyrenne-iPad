@@ -35,6 +35,14 @@
       },
       "versions": [
         {
+          "version": "0.9.0",
+          "date": "2026-12-31T20:15:14Z",
+          "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Shuffle uses the whole playlist**, songs before the one playing too, and its button turns gold while it is on. It stays on until you switch it off, which puts the playlist back in order.\n- **Your playlist ends where it ends.** Autoplay, which adds similar songs when the queue runs out, is off until you switch it on in Settings or the queue, and now remembers your choice.\n- **Fewer \"Couldn't play this song\".** YouTube can turn away the anonymous visitor Lyrenne asks for songs as, and many songs then failed until you reopened the app. Lyrenne now starts over as a new one by itself.\n- **Long playlists play whole.** Started before it had finished loading, a playlist used to queue only its first part.\n- Songs with an age limit still can't play here, but the player now says that is why.",
+          "downloadURL": "https://github.com/Doctordefector/Lyrenne-iPad/releases/download/v0.9.0/Lyrenne-0.9.0.ipa",
+          "size": 1688613,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.8.0",
           "date": "2026-12-28T21:50:16Z",
           "localizedDescription": "Sideload with Sideloadly or AltStore/SideStore; the IPA is signed ad hoc and your sideloading app signs it as you.\n\n- **Lyrenne runs on iPhone.** Tabs at the bottom, a player card above them, and full-screen lyrics made for a phone. iOS 17 or newer, held upright. On an iPad nothing moves.\n- **The room takes the cover's colours.** A soft glow behind every page, which gently swells with the music. It holds still while paused, in Low Power Mode and with Reduce Motion on.\n- **The little bars on the playing song** now move with the music too.\n- Settings opens from Home on an iPhone and in narrow iPad windows.",
