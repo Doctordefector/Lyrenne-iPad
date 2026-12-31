@@ -46,7 +46,7 @@ struct SettingsSheet: View {
                     Section {
                         Toggle("Autoplay similar songs", isOn: $player.autoplay)
                     } header: { header("Playback") } footer: {
-                        Text("When the queue runs out, songs like the last one keep playing.")
+                        Text("When your playlist or queue runs out, songs like the last one keep playing. Off, the music stops there.")
                     }
 
                     Section {

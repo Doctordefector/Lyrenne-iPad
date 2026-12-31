@@ -25,9 +25,11 @@ Made by Andrei ([Doctordefector](https://github.com/Doctordefector)) with love <
   Save as playlist (signed in, it lands on YouTube and so on your other devices)
 - Count plays on YouTube (Settings, the lyre at the top of the rail; off until you switch it on): songs you finish here
   join your YouTube Music history, so recommendations and mixes see the iPad as well as the phone
-- Autoplay: the queue tops itself up with YouTube Music's radio for the playing song
+- Autoplay (off until you switch it on, in Settings or the queue): when the queue runs out, YouTube Music's radio for the
+  last song carries on. Off, a playlist ends where it ends
 - Queue (the Up next card under the lyrics, or the third column on a 13" iPad in landscape): jump to, swipe to remove. Long-press any song: Play next, Add to queue, Download
-- Shuffle what's left of the queue; repeat all or repeat one
+- Shuffle the whole list, songs before the playing one too; it stays on until you switch it off, which puts the list
+  back in order. Repeat all or repeat one
 - Lyrics from BetterLyrics, LrcLib, KuGou and YouTube: the best timed ones win, plain lyrics when that's all there is. Tap a line to seek. Found lyrics are kept, each source can be switched off in Settings, and the arrow in full-screen lyrics looks a song up again
 - Full-screen lyrics (tap the lyrics card or the cover), word by word when the provider times words. Lyrics tools in its top bar: move a song's lyrics earlier or later (timer), show how
   Japanese, Korean, Chinese, Cyrillic and other scripts read under each line (on by default), and
@@ -46,10 +48,10 @@ Left out on purpose: Discord, Last.fm, hosting a Listen Together room, equalizer
 
 | Path | What |
 |------|------|
-| `Sources/LyrenneCore/` | Foundation only, no UI, builds on Linux too. `InnerTube.swift` (search, radio, stream URLs), `Browse.swift` (home, artist pages, search filters, suggestions), `Account.swift` (signed-in calls, session refresh), `Downloads.swift` (fetching audio, offline files), `Lyrics.swift` (the lyrics sources and their formats), `LyricsSource.swift` (which answer wins, the kept lyrics), `Loudness.swift` (how strongly a song plays, moment by moment), `Romanize.swift` (romanized lyrics: the system's Japanese tokenizer and transliteration, Korean by hand), `ListenTogether.swift` (guest client, hand-rolled protobuf for desktop's `listentogether.proto`), `PlayReport.swift` (what counts as a listen, and reporting one to YouTube), `Mix.swift` (the pure mix builder), `MixMaker.swift` (what a mix is made from, saving it, and the log of songs heard here) |
+| `Sources/LyrenneCore/` | Foundation only, no UI, builds on Linux too. `InnerTube.swift` (search, radio, stream URLs), `Browse.swift` (home, artist pages, search filters, suggestions), `Account.swift` (signed-in calls, session refresh), `Downloads.swift` (fetching audio, offline files), `Lyrics.swift` (the lyrics sources and their formats), `LyricsSource.swift` (which answer wins, the kept lyrics), `QueueRules.swift` (the queue's order under shuffle), `Loudness.swift` (how strongly a song plays, moment by moment), `Romanize.swift` (romanized lyrics: the system's Japanese tokenizer and transliteration, Korean by hand), `ListenTogether.swift` (guest client, hand-rolled protobuf for desktop's `listentogether.proto`), `PlayReport.swift` (what counts as a listen, and reporting one to YouTube), `Mix.swift` (the pure mix builder), `MixMaker.swift` (what a mix is made from, saving it, and the log of songs heard here) |
 | `Sources/Lyrenne/` | The app: `Glow.swift` (the glow behind every page and in the glass over it, and the reader behind `LoudnessCurve`), `Player.swift` (queue, AVPlayer, lock screen), `Library.swift` (sign-in, Keychain, library, playlists), `LyricsTweaks.swift` (per-song lyrics timing and edits, in UserDefaults), `DownloadsView.swift`, `TogetherView.swift` (Listen Together room), `Browse.swift` (home, shelves, artist page), `MixView.swift` (the Mix sheet), `LyrenneApp.swift` (layout, search, now playing, lyrics). Every file that needs UIKit is wrapped in `#if canImport(UIKit)`, so off iOS the target is empty and `swift test` can build the package; a new app file needs the same two lines |
 | `Sources/lyrenne-check/` | Live end-to-end check of the core: search, radio, lyrics, per-client stream report, download, 500-song playlist paging, the player script's signature timestamp, a signed-out mix; with `LYRENNE_COOKIE` set, the library, the account's history and a mix from it too |
-| `Tests/LyrenneCoreTests/` | `swift test`: the rules of Mix and of counting plays, offline, with YouTube stood in for. Runs on Linux and on CI's Mac |
+| `Tests/LyrenneCoreTests/` | `swift test`: the rules of Mix, shuffle, stream retries and counting plays, offline, with YouTube stood in for. Runs on Linux and on CI's Mac |
 | `Info.plist` | Merged by xtool: iPhone and iPad, iPhone upright only, launch screen (without it an iPhone letterboxes the app), background audio |
 | `Resources/AppIcon.png` | App icon, desktop's lyre (`icon-small.svg`) full-bleed at 1024 px |
 | `.github/workflows/ipa.yml` | Builds the unsigned `.ipa`, and runs the app on iPad and iPhone 15 Pro simulators with screenshots |
@@ -76,6 +78,10 @@ you to sign in again; being offline keeps the login.
   BotGuard, not available here). Desktop's **VISIONOS** client still gets whole-file URLs, so it is
   tried first, with `visitorData` sent like desktop. The check before using a URL probes the file's
   **last** byte; desktop's first-byte check passes the truncated URLs.
+- YouTube can turn on a visitor id (seen 2026-12-31): VISIONOS then answers `400 FAILED_PRECONDITION` to every song, and
+  the IOS client's URLs are refused more often than not. Streams have a signed-out visitor of their own
+  (`StreamVisitor`), replaced as soon as that happens; before, one bad id broke songs until the app was relaunched.
+- Age-limited songs are refused to every client used here; the player says so.
 - googlevideo also refuses (403) a plain GET, open-ended Ranges and any Range over 1 MiB. AVPlayer
   streams with open-ended Ranges, so the app fetches each song in 1 MiB ranges, in parallel (~0.3 s
   for a 6 MB song), and plays the file. Downloads use the same fetch.
@@ -251,5 +257,5 @@ errors, and CI's simulator screenshots show the result.
 wsl -d Ubuntu-24.04
 cd "/mnt/s/Dev/XTool/iOS/Lyrenne-iPad"
 swift run lyrenne-check   # live check of the core, on Linux, no SDK needed
-swift test                # the rules of Mix and of counting plays, offline
+swift test                # the rules of Mix, shuffle, stream retries and counting plays, offline
 ```

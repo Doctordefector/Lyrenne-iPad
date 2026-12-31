@@ -22,7 +22,26 @@ final class Player {
     /// The lyrics on screen are the user's own, not a provider's
     var lyricsEdited = false
     var error: String?
-    var autoplay = true
+    /// Songs like the last one once the queue runs out. Off until switched on: a playlist ends where it ends.
+    var autoplay = UserDefaults.standard.bool(forKey: "autoplay") {
+        didSet {
+            UserDefaults.standard.set(autoplay, forKey: "autoplay")
+            autoplay ? topUp() : dropPicks()
+        }
+    }
+    /// Shuffle as a mode, like repeat: a list started with it on plays shuffled
+    private(set) var shuffle = UserDefaults.standard.bool(forKey: "shuffle") {
+        didSet { UserDefaults.standard.set(shuffle, forKey: "shuffle") }
+    }
+    /// The playlist the queue was started from, whose later pages join it (see `extend`)
+    @ObservationIgnored private(set) var source: String?
+    /// A Listen Together room decides what plays: nothing is added to its one song
+    @ObservationIgnored var inRoom = false
+    /// The list's own order, to go back to when shuffle is switched off
+    @ObservationIgnored private var original: [String]?
+    /// Songs in the queue that autoplay put there
+    @ObservationIgnored private var picks: Set<String> = []
+    @ObservationIgnored private var topUpTask: Task<Void, Never>?
     var repeatMode = Repeat.off
     enum Repeat { case off, all, one }
     /// Called once a started song has loaded, or failed to (Listen Together reports it ready)
@@ -113,9 +132,33 @@ final class Player {
         }
     }
 
-    func play(_ songs: [Song], at i: Int) {
+    /// Plays [songs] from [i]. With shuffle on, that song first and all the others at random.
+    /// [source]: the playlist they are from, if more of it may still be loading
+    func play(_ songs: [Song], at i: Int, from source: String? = nil) {
+        topUpTask?.cancel()
+        picks = []
+        original = nil
+        self.source = source
         queue = songs
-        start(i)
+        index = i
+        if shuffle, songs.indices.contains(i) { mixUp() }
+        start(index)
+    }
+
+    /// A list's Shuffle button: shuffle goes on, and any of its songs may be first
+    func playShuffled(_ songs: [Song], from source: String? = nil) {
+        guard !songs.isEmpty else { return }
+        shuffle = true
+        play(songs, at: .random(in: songs.indices), from: source)
+    }
+
+    /// More of the playlist being played has loaded
+    func extend(with songs: [Song], from source: String) {
+        guard self.source == source, !songs.isEmpty else { return }
+        queue.insert(contentsOf: songs, at: firstPick)
+        original? += songs.map(\.id)
+        if shuffle { queue[(index + 1)..<firstPick].shuffle() }
+        prefetchNext()
     }
 
     /// [song] and the songs listed after it among [items]
@@ -125,20 +168,73 @@ final class Player {
     }
 
     func enqueue(_ song: Song) {
-        queue.append(song)
+        picks.remove(song.id) // the listener's own now
+        queue.insert(song, at: firstPick)
         if queue.count == 1 { start(0) }
     }
 
     func playNext(_ song: Song) {
         if queue.isEmpty { return enqueue(song) }
-        queue.insert(song, at: index + 1)
+        picks.remove(song.id)
+        queue.insert(song, at: min(index + 1, queue.count))
+        prefetchNext()
     }
 
-    /// Shuffle what's still to come; the playing song and those already played stay put
-    func shuffleUpcoming() {
-        guard index + 1 < queue.count else { return }
-        queue[(index + 1)...].shuffle()
+    /// On: the whole list at random after the playing song, songs from before it too. Off: the
+    /// list's own order again, going on from the playing song.
+    func toggleShuffle() {
+        shuffle.toggle()
+        guard queue.indices.contains(index) else { return }
+        if shuffle {
+            mixUp()
+        } else if let original {
+            reorder(QueueRules.unshuffled(queue.map(\.id), original: original))
+            self.original = nil
+        }
         prefetchNext()
+    }
+
+    private func mixUp() {
+        original = queue.map(\.id)
+        var rng = SystemRandomNumberGenerator()
+        reorder(QueueRules.shuffled(count: queue.count, first: index,
+                                    picks: Set(queue.indices.filter { picks.contains(queue[$0].id) }), using: &rng))
+    }
+
+    /// The queue in the given order of its positions; the playing song stays the playing one
+    private func reorder(_ order: [Int]) {
+        let playing = order.firstIndex(of: index) ?? 0
+        queue = order.map { queue[$0] }
+        index = playing
+    }
+
+    /// Where autoplay's songs still to come begin, the end when there are none: what the listener
+    /// adds goes in front of them
+    private var firstPick: Int {
+        queue.indices.first { $0 > index && picks.contains(queue[$0].id) } ?? queue.count
+    }
+
+    /// Autoplay: near the end of the queue, top it up with the playing song's radio. Not under
+    /// repeat all, which would never get back round to the start.
+    private func topUp() {
+        guard autoplay, !inRoom, repeatMode != .all, index >= queue.count - 2, let song = current else { return }
+        topUpTask?.cancel()
+        topUpTask = Task {
+            guard let radio = try? await InnerTube.radio(after: song.id), !Task.isCancelled else { return }
+            let known = Set(queue.map(\.id))
+            let more = radio.filter { !known.contains($0.id) }
+            picks.formUnion(more.map(\.id))
+            queue += more
+            prefetchNext()
+        }
+    }
+
+    /// Autoplay switched off: its songs still to come go, the played ones stay
+    private func dropPicks() {
+        topUpTask?.cancel()
+        let now = index
+        queue = queue.enumerated().filter { $0.offset <= now || !picks.contains($0.element.id) }.map(\.element)
+        picks = []
     }
 
     func toggle() {
@@ -232,12 +328,7 @@ final class Player {
                 artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
                 updateNowPlaying()
             }
-            // Autoplay: near the end of the queue, top it up with the song's radio
-            // Not under repeat all, which would never get back round to the start
-            if autoplay, repeatMode != .all, index >= queue.count - 2, let radio = try? await InnerTube.radio(after: song.id) {
-                let known = Set(queue.map(\.id))
-                queue += radio.filter { !known.contains($0.id) }
-            }
+            topUp()
         }
     }
 

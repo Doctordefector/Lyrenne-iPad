@@ -15,15 +15,13 @@ final class Room {
     private var client: ListenTogether.Client?
     private var track: Song?                  // the room's song; play/pause/seek don't resend it
     private var target: ListenTogether.State? // where the host is, applied once the song has loaded
-    private var savedAutoplay = true
 
     func join(code: String, name: String, player: Player) {
         let client = ListenTogether.Client()
         self.client = client
         status = .waiting
         message = nil
-        savedAutoplay = player.autoplay
-        player.autoplay = false
+        player.inRoom = true
         player.onLoaded = { [weak self] id in self?.loaded(id, player) }
         Task {
             for await event in client.join(code: code.trimmingCharacters(in: .whitespaces), name: name) {
@@ -45,7 +43,7 @@ final class Room {
         status = .idle
         message = why
         player.onLoaded = nil
-        player.autoplay = savedAutoplay
+        player.inRoom = false
     }
 
     private func handle(_ event: ListenTogether.Event, _ player: Player) {

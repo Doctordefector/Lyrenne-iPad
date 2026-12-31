@@ -91,11 +91,13 @@ public enum InnerTube {
         return error?["code"] as? Int == 400 && error?["status"] as? String == "INVALID_ARGUMENT"
     }
 
-    private static func send(_ endpoint: String, client: Client, body: [String: Any], auth: Bool, onBehalfOf user: String?) async throws -> [String: Any] {
+    private static func send(_ endpoint: String, client: Client, body: [String: Any], auth: Bool, onBehalfOf user: String?,
+                             visitor: Visitor? = nil) async throws -> [String: Any] {
         var context: [String: Any] = ["clientName": client.name, "clientVersion": client.version, "hl": "en", "gl": "US"]
         context.merge(client.extra) { $1 }
         if client.userAgentInContext { context["userAgent"] = client.userAgent }
-        if let visitorData { context["visitorData"] = visitorData }
+        let visitorId = visitor == nil ? visitorData : visitor?.id
+        if let visitorId { context["visitorData"] = visitorId }
         var payload = body
         payload["context"] = ["client": context]
         if let user { payload["context"] = ["client": context, "user": ["onBehalfOfUser": user]] }
@@ -105,15 +107,15 @@ public enum InnerTube {
         req.httpBody = try JSONSerialization.data(withJSONObject: payload)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (k, v) in clientHeaders(client) { req.setValue(v, forHTTPHeaderField: k) }
+        // Our cookie string, or none for a visitor of its own; not whatever URLSession's jar picked up
+        if auth || visitor != nil { req.httpShouldHandleCookies = false }
         if auth {
-            // Our cookie string, not whatever URLSession's jar picked up
-            req.httpShouldHandleCookies = false
             for (k, v) in authHeaders() { req.setValue(v, forHTTPHeaderField: k) }
         }
-        if let visitorData { req.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id") }
+        if let visitorId { req.setValue(visitorId, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         let (data, _) = try await URLSession.shared.data(for: req)
         let json = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        if visitorData == nil { visitorData = (json["responseContext"] as? [String: Any])?["visitorData"] as? String }
+        if visitor == nil, visitorData == nil { visitorData = (json["responseContext"] as? [String: Any])?["visitorData"] as? String }
         return json
     }
 
@@ -160,48 +162,96 @@ public enum InnerTube {
     /// none passes the first is returned anyway so a misfiring check costs nothing. When every
     /// client fails, the error says why for each, like desktop's per-client log lines.
     public static func streamURL(for videoId: String) async throws -> URL {
-        if visitorData == nil { _ = try? await post("visitor_id", client: webRemix, body: [:]) }
-        var unchecked: URL?
-        var reasons: [String] = []
-        for client in streamClients {
-            let json: [String: Any]
-            do { json = try await post("player", client: client, body: ["videoId": videoId]) } catch {
-                reasons.append("\(client.name) \(client.version): \(error.localizedDescription)")
-                continue
-            }
-            let playability = json["playabilityStatus"] as? [String: Any]
-            guard playability?["status"] as? String == "OK",
-                  let formats = (json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]
-            else {
-                reasons.append("\(client.name) \(client.version): \(playability?["status"] as? String ?? "no answer") \(playability?["reason"] as? String ?? "")")
-                continue
-            }
-            // AVPlayer decodes AAC (m4a) but not Opus/WebM
-            let best = formats
-                .filter { ($0["mimeType"] as? String)?.hasPrefix("audio/mp4") == true && $0["url"] != nil }
-                .max { ($0["bitrate"] as? Int ?? 0) < ($1["bitrate"] as? Int ?? 0) }
-            guard let s = best?["url"] as? String, let url = URL(string: s) else {
-                reasons.append("\(client.name) \(client.version): no m4a URL")
-                continue
-            }
+        try await streamURL(
+            visitor: { await StreamVisitor.shared.id(replacing: $0) },
+            ask: { try await send("player", client: $0, body: ["videoId": videoId], auth: false, onBehalfOf: nil, visitor: Visitor(id: $1)) },
             // Probe the last byte: URLs that want a PO token serve only the first MiB, so a
             // first-byte check (desktop's) passes them
-            let length = (best?["contentLength"] as? String).flatMap(Int.init) ?? 1
-            if await isServed(url, at: length - 1) { return url }
-            reasons.append("\(client.name) \(client.version): stream refused")
-            unchecked = unchecked ?? url
+            served: { await isServed($0, at: $1 - 1) })
+    }
+
+    /// YouTube can turn on a visitor id: VISIONOS, the one client whose URLs always serve the whole
+    /// file, then answers 400 FAILED_PRECONDITION to every song, and what the others hand out is
+    /// refused more often than not. A new id plays at once (desktop's anonymousVisitorData), so
+    /// when that shows, one is fetched and the clients are asked once more.
+    /// [visitor] gives the id to use, a new one when told the old. The tests stand in for all three.
+    static func streamURL(visitor: (String?) async -> String?, ask: (Client, String?) async throws -> [String: Any],
+                          served: (URL, Int) async -> Bool) async throws -> URL {
+        var id = await visitor(nil)
+        var unchecked: URL?
+        var reasons: [String] = []
+        for lastTry in [false, true] {
+            reasons = []
+            var turnedAway = false
+            for client in streamClients {
+                let json: [String: Any]
+                do { json = try await ask(client, id) } catch {
+                    reasons.append("\(client.name) \(client.version): \(error.localizedDescription)")
+                    continue
+                }
+                if let error = json["error"] as? [String: Any] {
+                    reasons.append("\(client.name) \(client.version): \(error["code"] ?? "") \(error["message"] ?? "")")
+                    turnedAway = turnedAway || client.name == "VISIONOS"
+                    if turnedAway, !lastTry { break } // no use asking the rest as this visitor
+                    continue
+                }
+                let playability = json["playabilityStatus"] as? [String: Any]
+                guard playability?["status"] as? String == "OK",
+                      let formats = (json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]]
+                else {
+                    reasons.append("\(client.name) \(client.version): \(playability?["status"] as? String ?? "no answer") \(playability?["reason"] as? String ?? "")")
+                    continue
+                }
+                // AVPlayer decodes AAC (m4a) but not Opus/WebM
+                let best = formats
+                    .filter { ($0["mimeType"] as? String)?.hasPrefix("audio/mp4") == true && $0["url"] != nil }
+                    .max { ($0["bitrate"] as? Int ?? 0) < ($1["bitrate"] as? Int ?? 0) }
+                guard let s = best?["url"] as? String, let url = URL(string: s) else {
+                    reasons.append("\(client.name) \(client.version): no m4a URL")
+                    continue
+                }
+                let length = (best?["contentLength"] as? String).flatMap(Int.init) ?? 1
+                if await served(url, length) { return url }
+                reasons.append("\(client.name) \(client.version): stream refused")
+                unchecked = unchecked ?? url
+            }
+            // A song nobody may play (age limit, taken down) is the same for a new visitor
+            guard !lastTry, turnedAway || unchecked != nil, !Task.isCancelled else { break }
+            id = await visitor(id)
         }
         if let unchecked { return unchecked }
         throw URLError(.resourceUnavailable, userInfo: [NSLocalizedDescriptionKey: reasons.joined(separator: "\n")])
+    }
+
+    /// A visitor id to send in place of the app's own; nil inside asks as someone new
+    struct Visitor { let id: String? }
+
+    /// The visitor streams are asked for as: signed out and apart from `visitorData`, which can
+    /// come from an answer to the account.
+    private actor StreamVisitor {
+        static let shared = StreamVisitor()
+        private var id: String?
+
+        /// The id in use, or a new one when there is none yet or [old] is still the one in use.
+        /// The old one stays when YouTube can't be asked.
+        func id(replacing old: String?) async -> String? {
+            if id == nil || id == old {
+                let json = try? await InnerTube.send("visitor_id", client: InnerTube.webRemix, body: [:], auth: false, onBehalfOf: nil, visitor: Visitor(id: nil))
+                id = (json?["responseContext"] as? [String: Any])?["visitorData"] as? String ?? id
+            }
+            return id
+        }
     }
 
     /// One line per stream client saying whether it still hands out whole-file URLs.
     /// What to look at when playback breaks (lyrenne-check prints it).
     public static func clientReport(for videoId: String) async -> [String] {
         var lines: [String] = []
+        let visitor = Visitor(id: await StreamVisitor.shared.id(replacing: nil))
         for client in streamClients {
-            let json = (try? await post("player", client: client, body: ["videoId": videoId])) ?? [:]
-            let status = (json["playabilityStatus"] as? [String: Any])?["status"] as? String ?? "no answer"
+            let json = (try? await send("player", client: client, body: ["videoId": videoId], auth: false, onBehalfOf: nil, visitor: visitor)) ?? [:]
+            let status = (json["playabilityStatus"] as? [String: Any])?["status"] as? String
+                ?? (json["error"] as? [String: Any])?["status"] as? String ?? "no answer"
             let m4a = ((json["streamingData"] as? [String: Any])?["adaptiveFormats"] as? [[String: Any]] ?? [])
                 .first { ($0["mimeType"] as? String)?.hasPrefix("audio/mp4") == true }
             var whole = "-"

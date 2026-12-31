@@ -371,13 +371,13 @@ struct ArtistView: View {
     }
 
     private var header: some View {
-        // Top songs is the first shelf; Play starts them and autoplay carries on from there
+        // Top songs is the first shelf; Play starts them
         let top = page?.shelves.first?.items.compactMap(\.song) ?? []
         return CollectionHeader(art: page?.thumbnail ?? artist.thumbnail, round: true, icon: "person.fill",
                                 title: page?.title ?? artist.title, meta: top.isEmpty ? "" : "Artist") {
             HStack(spacing: 20) {
                 PlayButton(playing: false, size: 56) { player.play(top, at: 0) }
-                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(top.shuffled(), at: 0) }
+                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.playShuffled(top) }
             }
             .disabled(top.isEmpty)
             .opacity(top.isEmpty ? 0.5 : 1)

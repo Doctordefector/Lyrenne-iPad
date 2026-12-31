@@ -311,7 +311,7 @@ struct Transport: View {
     var body: some View {
         HStack(spacing: 0) {
             if !compact {
-                toggleButton("shuffle", active: false, label: "Shuffle upcoming") { player.shuffleUpcoming() }
+                toggleButton("shuffle", active: player.shuffle, label: player.shuffle ? "Shuffle on" : "Shuffle off") { player.toggleShuffle() }
                 Spacer(minLength: 0)
             }
             iconButton("backward.fill", label: "Previous") { player.previous() }
@@ -492,7 +492,7 @@ struct QueueView: View {
         .overlay {
             if player.queue.isEmpty {
                 ContentUnavailableView("Queue is empty", systemImage: "list.bullet",
-                                       description: Text("Songs you play, and the ones autoplay picks, line up here."))
+                                       description: Text("Songs you play line up here."))
             }
         }
     }
@@ -513,11 +513,15 @@ struct QueueColumn: View {
 struct PlayError: View {
     let details: String
     @Environment(Player.self) private var player
+    private var ageLimited: Bool { details.contains("confirm your age") }
 
     var body: some View {
         VStack(spacing: 12) {
-            Label("Couldn't play this song", systemImage: "exclamationmark.triangle.fill")
+            Label(ageLimited ? "YouTube has an age limit on this song" : "Couldn't play this song", systemImage: "exclamationmark.triangle.fill")
                 .lyrenneType(.titleM).foregroundStyle(Color.lyOnSurface)
+            if ageLimited {
+                Text("Lyrenne can't get past it on iPhone and iPad.").lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
+            }
             HStack {
                 Button("Try again", systemImage: "arrow.clockwise") { player.start(player.index) }
                 Button("Skip", systemImage: "forward.end") { player.next() }

@@ -130,7 +130,7 @@ struct PlayerCard: View {
         let (icon, on, label): (String, Bool, String) = switch slot {
         case .lyrics: ("quote.bubble", false, "Lyrics")
         case .upNext: ("list.bullet", false, "Up next")
-        case .shuffle: ("shuffle", false, "Shuffle upcoming")
+        case .shuffle: ("shuffle", player.shuffle, player.shuffle ? "Shuffle on" : "Shuffle off")
         case .repeatMode: (player.repeatMode == .one ? "repeat.1" : "repeat", player.repeatMode != .off,
                            player.repeatMode == .off ? "Repeat off" : player.repeatMode == .all ? "Repeat all" : "Repeat one")
         }
@@ -138,7 +138,7 @@ struct PlayerCard: View {
             switch slot {
             case .lyrics: openLyrics()
             case .upNext: open()
-            case .shuffle: player.shuffleUpcoming()
+            case .shuffle: player.toggleShuffle()
             case .repeatMode: player.repeatMode = switch player.repeatMode { case .off: .all; case .all: .one; case .one: .off }
             }
         } label: {
@@ -258,7 +258,7 @@ struct PlayerTabsCard: View {
                 else { empty("No lyrics for this song") }
             case .upNext:
                 let upcoming = Array(Array(player.queue.enumerated()).dropFirst(player.index + 1).prefix(8))
-                if upcoming.isEmpty { empty("Nothing queued. Autoplay picks up from here") }
+                if upcoming.isEmpty { empty(player.autoplay ? "Nothing queued. Autoplay picks up from here" : "Nothing queued") }
                 else { rows(upcoming) }
             case .recent:
                 let played = Array(Array(player.queue.enumerated()).prefix(max(player.index, 0)).reversed().prefix(8))

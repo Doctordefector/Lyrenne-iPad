@@ -359,7 +359,7 @@ struct LibraryView: View {
             if !songs.isEmpty {
                 HStack(spacing: 16) {
                     PlayButton(playing: false, size: 48) { player.play(songs, at: 0) }
-                    RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(songs.shuffled(), at: 0) }
+                    RoundIconButton(icon: "shuffle", label: "Shuffle") { player.playShuffled(songs) }
                     Text("\(songs.count) songs").lyrenneType(.secondary).foregroundStyle(Color.lyOnSurfaceVariant)
                 }
                 .padding(.vertical, 4)
@@ -477,7 +477,7 @@ struct PlaylistView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             ForEach(Array(songs.enumerated()), id: \.offset) { i, song in
-                Button { player.play(songs, at: i) } label: { SongRow(song: song, number: numbered ? i + 1 : nil) }
+                Button { player.play(songs, at: i, from: playlist.id) } label: { SongRow(song: song, number: numbered ? i + 1 : nil) }
                     .buttonStyle(.plain)
                     .songActions(song)
                     .swipeActions {
@@ -526,13 +526,24 @@ struct PlaylistView: View {
                 if let fresh = try? await InnerTube.playlistSongs(playlist.id) { library.songs[playlist.id] = fresh }
                 return
             }
-            var all: [Song] = []
-            do {
-                for try await page in InnerTube.playlistPages(playlist.id) { all += page; partial = all; loading = false }
-                // Left before the last page: don't keep a partial list as if it were the playlist
-                if !Task.isCancelled { library.songs[playlist.id] = all }
-            } catch {}
-            loading = false
+            let player = player, library = library, id = playlist.id
+            let loader = Task {
+                var all: [Song] = []
+                do {
+                    for try await page in InnerTube.playlistPages(id) {
+                        all += page; partial = all; loading = false
+                        player.extend(with: page, from: id) // started before it had all loaded
+                    }
+                    // Left before the last page: don't keep a partial list as if it were the playlist
+                    if !Task.isCancelled { library.songs[id] = all }
+                } catch {}
+                loading = false
+            }
+            // Leaving the page stops the loading, unless this playlist is what is playing: the
+            // queue, and shuffle with it, wants all of it
+            await withTaskCancellationHandler { await loader.value } onCancel: {
+                Task { @MainActor in if player.source != id { loader.cancel() } }
+            }
         }
     }
 
@@ -549,9 +560,9 @@ struct PlaylistView: View {
         CollectionHeader(art: art, icon: playlist.id == Playlist.likedSongs.id ? "heart.fill" : "music.note.list",
                          title: playlist.title, meta: meta) {
             HStack(spacing: 20) {
-                PlayButton(playing: false, size: 56) { player.play(songs, at: 0) }
+                PlayButton(playing: false, size: 56) { player.play(songs, at: 0, from: playlist.id) }
                     .disabled(songs.isEmpty)
-                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.play(songs.shuffled(), at: 0) }
+                RoundIconButton(icon: "shuffle", label: "Shuffle") { player.playShuffled(songs, from: playlist.id) }
                     .disabled(songs.isEmpty)
                 RoundIconButton(icon: "arrow.down.circle", label: "Download all") { downloads.download(songs) }
                     .disabled(songs.isEmpty)
